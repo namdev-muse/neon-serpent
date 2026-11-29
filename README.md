@@ -39,18 +39,18 @@ serpent's body shows its current state only.
 | 3 | The Vault | 9×5×9 | 5 | 2 | 34 |
 | 4 | Spiral Stair | 9×6×9 | 6 | 2 | 42 |
 | 5 | Twin Pillars | 10×5×10 | 6 | 2 | 48 |
-| 6 | The Maw | 10×6×10 | 6 | 3 | 52 |
+| 6 | The Maw | 10×6×10 | 6 | 3 | 53 |
 | 7 | Serpent Spine | 11×5×9 | 7 | 3 | 54 |
 | 8 | Cathedral | 10×7×10 | 7 | 3 | 59 |
-| 9 | Labyrinth | 11×6×11 | 8 | 3 | 63 |
-| 10 | Coil Pit | 12×6×12 | 9 | 4 | 69 |
+| 9 | Labyrinth | 11×6×11 | 8 | 3 | 62 |
+| 10 | Coil Pit | 12×6×12 | 9 | 4 | 70 |
 | 11 | Void Crown | 12×7×12 | 11 | 3 | 71 |
-| 12 | Final Coil | 12×7×12 | 12 | 4 | 74 |
+| 12 | Final Coil | 12×7×12 | 12 | 4 | 75 |
 
 Pars are the decision bot's clear tick counts (BFS routing to cores
 with a survival check — after eating, the head must still reach the
 tail), verified by the bot harness. They form a strictly increasing
-difficulty curve — 14, 27, 34, 42, 48, 52, 54, 59, 63, 69, 71, 74 —
+difficulty curve — 14, 27, 34, 42, 48, 53, 54, 59, 62, 70, 71, 75 —
 with no cliff, and the tick speed tightens arena by arena (240ms
 down to 145ms) so late arenas are faster as well as longer.
 

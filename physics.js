@@ -138,11 +138,13 @@ export const ARENAS = [
     hint: 'A solid block sits in the middle like teeth. Route around it — your own body will narrow the gaps.',
     accent: '#ff5470',
     w: 10, h: 6, d: 10,
-    start: [2, 2, 5], startDir: 'E',
+    // M2 playtest fix: start row shifted south of the teeth so the
+    // opening line is clear (was z=5, dead in 2 ticks unattended).
+    start: [2, 2, 6], startDir: 'E',
     walls: [[4, 2, 4], [5, 2, 4], [4, 2, 5], [5, 2, 5], [4, 3, 4], [5, 3, 5], [3, 1, 2], [6, 4, 7], [7, 2, 2]],
     cores: [[8, 2, 5], [8, 5, 8], [1, 5, 1], [4, 0, 5], [1, 0, 8], [8, 0, 1]],
     gates: [[5, 4, 5], [2, 3, 2], [7, 1, 7]],
-    tickMs: 175, parTicks: 52, parTime: 200,
+    tickMs: 175, parTicks: 53, parTime: 200,
   }),
   parseArena({
     id: 7,
@@ -151,7 +153,9 @@ export const ARENAS = [
     accent: '#7dff4d',
     w: 11, h: 5, d: 9,
     start: [2, 2, 4], startDir: 'E',
-    walls: [[3, 2, 2], [4, 2, 2], [6, 2, 6], [7, 2, 6], [5, 2, 4], [8, 1, 4], [2, 3, 6], [5, 2, 1], [5, 2, 7]],
+    // M2 playtest fix: centre spine block moved one cell north so
+    // the spawn line is clear (was [5,2,4], dead in 3 ticks).
+    walls: [[3, 2, 2], [4, 2, 2], [6, 2, 6], [7, 2, 6], [5, 2, 3], [8, 1, 4], [2, 3, 6], [5, 2, 1], [5, 2, 7]],
     cores: [[9, 2, 4], [9, 4, 7], [1, 4, 1], [5, 0, 4], [1, 0, 7], [9, 0, 1], [5, 4, 4]],
     gates: [[5, 3, 4], [3, 1, 4], [7, 3, 2]],
     tickMs: 170, parTicks: 54, parTime: 220,
@@ -174,11 +178,13 @@ export const ARENAS = [
     hint: 'Eight cores in a broken maze. Every wall is a decision — remember where your tail is.',
     accent: '#ff2e9e',
     w: 11, h: 6, d: 11,
-    start: [2, 2, 5], startDir: 'E',
+    // M2 playtest fix: start row shifted off the centre block so the
+    // opening line is clear (was z=5, dead in 3 ticks unattended).
+    start: [2, 2, 4], startDir: 'E',
     walls: [[3, 2, 3], [4, 2, 3], [6, 2, 7], [7, 2, 7], [5, 2, 5], [5, 3, 5], [3, 4, 7], [7, 1, 3], [8, 4, 5], [2, 2, 8]],
     cores: [[9, 2, 5], [9, 5, 9], [1, 5, 1], [5, 0, 5], [1, 0, 9], [9, 0, 1], [5, 5, 5], [1, 2, 2]],
     gates: [[5, 4, 5], [3, 3, 5], [7, 3, 5]],
-    tickMs: 160, parTicks: 63, parTime: 270,
+    tickMs: 160, parTicks: 62, parTime: 270,
   }),
   parseArena({
     id: 10,
@@ -186,11 +192,13 @@ export const ARENAS = [
     hint: 'Nine cores, four gates, a pit with no mercy. Spend gates early — length is the trap here.',
     accent: '#ffdf2e',
     w: 12, h: 6, d: 12,
-    start: [2, 2, 6], startDir: 'E',
+    // M2 playtest fix: start row shifted off the centre pair so the
+    // opening line is clear (was z=6, dead in 3 ticks unattended).
+    start: [2, 2, 5], startDir: 'E',
     walls: [[4, 2, 3], [4, 2, 8], [7, 2, 3], [7, 2, 8], [5, 2, 6], [6, 2, 6], [5, 1, 6], [6, 3, 6], [3, 4, 3], [8, 4, 8], [5, 4, 2], [6, 0, 9]],
     cores: [[10, 2, 6], [10, 5, 10], [1, 5, 1], [5, 0, 6], [1, 0, 10], [10, 0, 1], [5, 5, 6], [1, 2, 1], [10, 2, 10]],
     gates: [[6, 4, 6], [4, 3, 6], [8, 1, 6], [2, 1, 9]],
-    tickMs: 155, parTicks: 69, parTime: 310,
+    tickMs: 155, parTicks: 70, parTime: 310,
   }),
   parseArena({
     id: 11,
@@ -210,11 +218,13 @@ export const ARENAS = [
     hint: 'Twelve cores. The last coil. Everything you learned, at full speed — good luck, serpent.',
     accent: '#ff5470',
     w: 12, h: 7, d: 12,
-    start: [2, 3, 6], startDir: 'E',
+    // M2 playtest fix: start row shifted south of the centre pair
+    // so the opening line is clear (was z=6, dead in 3 ticks).
+    start: [2, 3, 7], startDir: 'E',
     walls: [[3, 3, 3], [4, 3, 3], [7, 3, 8], [8, 3, 8], [5, 3, 6], [6, 3, 6], [5, 2, 5], [6, 4, 7], [4, 1, 8], [7, 5, 3], [9, 3, 6], [2, 3, 9], [6, 3, 3], [5, 3, 9], [4, 5, 6], [7, 1, 6]],
     cores: [[10, 3, 6], [10, 6, 10], [1, 6, 1], [5, 0, 6], [1, 0, 10], [10, 0, 1], [5, 6, 6], [1, 3, 1], [10, 3, 10], [6, 0, 10], [1, 6, 10], [10, 6, 1]],
     gates: [[6, 5, 6], [4, 2, 6], [8, 2, 9], [3, 5, 3]],
-    tickMs: 145, parTicks: 74, parTime: 400,
+    tickMs: 145, parTicks: 75, parTime: 400,
   }),
 ];
 

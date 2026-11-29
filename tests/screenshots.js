@@ -1,4 +1,4 @@
-// Neon Serpent v0.2.0 — size sweep screenshots.
+// Neon Serpent v0.3.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus arena-3,
 // arena-8 and arena-12 framing shots. Inspect every shot by eye: no clipped or overlapping

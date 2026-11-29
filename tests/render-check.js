@@ -1,4 +1,4 @@
-// Neon Serpent v0.2.0 — headless browser render check.
+// Neon Serpent v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 core, by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -129,7 +129,7 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
-  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.3\.0|0\.3\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 arenas', await page.evaluate(() => window.__serpent.arenas.length === 12));
   check('difficulty curve strictly increasing (parTicks)', await page.evaluate(() => {
@@ -185,6 +185,9 @@ try {
   await page.evaluate(() => window.__serpent.turn('U'));
   await page.waitForFunction(() => window.__serpent.info().dir === 'U', null, { timeout: 10000 });
   check('queued turn bends the serpent (heading U)', true);
+  check('turn bundle fired (turn counter, M3)', await page.evaluate(() => window.__serpent.feel().fxCounts.turn >= 1));
+  check('HUD gates readout present (M3)', await page.evaluate(() => /Gates \d\/1/.test(document.getElementById('hud-gates').textContent)),
+    await page.evaluate(() => document.getElementById('hud-gates').textContent));
   // Screen-space glide: fresh run, head travels 3 cells east.
   await page.evaluate(() => window.__serpent.startArena(1));
   await page.waitForFunction(() => window.__serpent.info().ticks >= 1, null, { timeout: 20000 });
@@ -207,6 +210,11 @@ try {
   const fxCore = await page.evaluate(() => window.__serpent.feel());
   check('core bundle fired (core counter rose, sparks alive)', fxCore.fxCounts.core > fxBefore && fxCore.particlesAlive > 0, JSON.stringify(fxCore.fxCounts));
   check('music lift rises with cores eaten', await page.evaluate(() => window.__serpent.audio().lift >= 2));
+  check('music tempo lifts with cores eaten (M3)', await page.evaluate(() => window.__serpent.audio().tempo >= 116),
+    JSON.stringify(await page.evaluate(() => window.__serpent.audio())));
+  check('HUD length readout follows the eat (M3)', await page.evaluate(() =>
+    /Length [4-9]/.test(document.getElementById('hud-length').textContent)),
+    await page.evaluate(() => document.getElementById('hud-length').textContent));
   check('HUD cores counter follows the eat', await page.evaluate(() =>
     /Cores [1-9]\/3/.test(document.getElementById('hud-cores').textContent)),
     await page.evaluate(() => document.getElementById('hud-cores').textContent));
@@ -248,6 +256,12 @@ try {
   await page2.evaluate(() => window.__serpent.pause());
   await page2.waitForFunction(() => window.__serpent.state.phase === 'paused', null, { timeout: 5000 });
   check('pause shows the pause screen with Resume focused', await page2.evaluate(() => document.activeElement && document.activeElement.id === 'btn-resume'));
+  // M3: a turn pressed while paused names the reason, never silence.
+  await page2.evaluate(() => window.__serpent.turn('N'));
+  check('turn while paused is refused by name (M3)', await page2.evaluate(() =>
+    window.__serpent.info().lastDenied === 'paused' &&
+    document.getElementById('hud-toast').textContent.includes('Paused') &&
+    window.__serpent.state.phase === 'paused'));
   await page2.keyboard.press('Enter');
   await page2.waitForFunction(() => window.__serpent.state.phase === 'playing', null, { timeout: 5000 });
   check('Enter resumes the run', true);

@@ -1,4 +1,4 @@
-// Neon Serpent v0.2.0 — smoke tests for the pure sim (physics.js).
+// Neon Serpent v0.3.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, DIRS, DIR_LIST, opposite,
@@ -7,6 +7,7 @@ import {
   coreAt, gateAt, isWall, inBounds, computeScore, decideBotMove, runBot,
   defaultSave, serializeSave, parseSave, recordBest, isArenaUnlocked,
   FEEDBACK, FEEDBACK_TIERS, FEEDBACK_LAYERS,
+  MUSIC_BASE_TEMPO, musicLiftFor, musicTempoFor,
 } from '../physics.js';
 
 let passed = 0;
@@ -17,7 +18,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Serpent ' + VERSION);
-check('VERSION is 0.2.0', VERSION === '0.2.0');
+check('VERSION is 0.3.0', VERSION === '0.3.0');
 check('six directions defined', DIR_LIST.length === 6 && DIR_LIST.every((d) => DIRS[d]));
 check('opposites pair up', DIR_LIST.every((d) => opposite(opposite(d)) === d));
 
@@ -108,6 +109,8 @@ check('arenaById returns null for a bad id', arenaById(99) === null);
   check('gate trims the serpent', length(run) === Math.max(MIN_LENGTH, START_LENGTH + 1 - GATE_TRIM), `len=${length(run)}`);
   check('gate event names the trim', run.lastEvent.type === 'gate' && run.lastEvent.trimmed === 1,
     JSON.stringify(run.lastEvent));
+  check('gate event names the bonus and is not at minimum', run.lastEvent.score === GATE_SCORE && run.lastEvent.atMin === false,
+    JSON.stringify(run.lastEvent));
   check('gate is consumed (used)', run.gates[0].used === true && gateAt(run, 3, 2, 3) === null);
 }
 {
@@ -117,6 +120,8 @@ check('arenaById returns null for a bad id', arenaById(99) === null);
   const out = step(run, 'E'); // (3,2,3) gate at length 3
   check('gate at minimum length still scores', out === 'gate' && run.gatesScore === GATE_SCORE && length(run) === MIN_LENGTH);
   check('gate at minimum length trims zero', run.lastEvent.trimmed === 0);
+  check('gate at minimum length names atMin + the bonus (never a dead event)',
+    run.lastEvent.atMin === true && run.lastEvent.score === GATE_SCORE, JSON.stringify(run.lastEvent));
 }
 {
   // Wall crash ends the run.
@@ -211,6 +216,18 @@ check('every feedback tier carries sound + trauma',
   Object.values(FEEDBACK).every((t) => t.sfx && t.trauma > 0));
 check('queue-full has its own tier (never a silent drop)', !!FEEDBACK.queuefull && FEEDBACK.queuefull.sfx === 'denied');
 check('reversal refusal has its own voice', FEEDBACK.reverse.sfx === 'reverse' && FEEDBACK.reverse.sfx !== 'denied');
+// --- M3 feel & juice -----------------------------------------------------------
+check('wall and self crashes carry distinct voices (M3)',
+  FEEDBACK.wall.sfx === 'wall' && FEEDBACK.self.sfx === 'self' && FEEDBACK.wall.sfx !== FEEDBACK.self.sfx);
+check('every event bundle carries particles except the dry denied clicks (M3)',
+  ['turn', 'core', 'gate', 'reverse', 'wall', 'self', 'won'].every((k) => FEEDBACK[k].particles > 0));
+check('turn bundle is a small tier (no hit-stop, light trauma)',
+  FEEDBACK.turn.hitStop === 0 && FEEDBACK.turn.trauma <= FEEDBACK_TIERS.small.trauma[1]);
+check('music lift starts at 1 and rises with cores (M3)',
+  musicLiftFor(0) === 1 && musicLiftFor(1) === 2 && musicLiftFor(5) === 6 && musicLiftFor(-3) === 1);
+check('music tempo lifts with cores and caps (M3)',
+  musicTempoFor(1) === MUSIC_BASE_TEMPO && musicTempoFor(2) === MUSIC_BASE_TEMPO + 4 &&
+  musicTempoFor(4) === MUSIC_BASE_TEMPO + 12 && musicTempoFor(99) === MUSIC_BASE_TEMPO + 24);
 
 console.log(`smoke: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

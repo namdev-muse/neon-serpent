@@ -1,5 +1,38 @@
 # Neon Serpent — devlog
 
+## v0.4.0 — M4 progression & depth (2026-11-29)
+
+Two depth systems. **Ranks:** every arena clear is graded S/A/B
+from its tick count against the decision bot's par (S ≤ 1.5× par,
+A ≤ 2.2×, else B — the bot's route is optimal BFS, so exact-par S
+would be near-impossible by hand). The best rank per arena is
+saved independently of the best score, shown as a badge on the
+arena cards and big on the complete screen; pre-M4 saves get the
+rank backfilled from their banked tick count on load.
+
+**Endless Serpent:** one seeded 12×7×12 volume (14 seeded wall
+blocks, spawn corridor kept clear), 3 cores + 2 gates live at all
+times. Eaten cores respawn at a seeded free cell, threaded gates
+re-arm elsewhere, and the tick tightens 2ms per core from 200ms
+to a 110ms floor. There is no clear — the run ends on a crash and
+the best cores + score are banked (max-only, also when quitting
+mid-ride). Endless unlocks by clearing Arena 1; the HUD shows
+cores ridden, gates threaded and the live tick speed, and the
+music lift follows the endless core counter. A seed always plays
+the same arena and respawn sequence (asserted in smoke).
+
+Gates: smoke 163/163 (rank thresholds + independence, endless
+determinism/respawn/speed/save), bot harness — campaign gates
+unchanged (decision bot still clears all 12 at exact par; random
+0/50, spam/no-input lose) plus Endless gates on seeds 1–5
+(decision bot ≥80 cores in 1200 ticks — measured 489–514 cores
+per seed at 4000 ticks; random-turn ≤2 cores, no-input loses),
+headless render check PASS with new M4 assertions (endless button
+locked on a fresh save, rank on complete screen + card,
+?endless=1&seed=7 autopilot ride, quit banks the best, endless
+game-over screen), size sweep eye-checked (10 shots incl. the
+endless framing).
+
 ## v0.3.0 — M3 feel & juice (2026-11-29)
 
 Full feedback tier for every event. Turns now puff particles at the

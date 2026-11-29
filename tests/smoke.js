@@ -1,4 +1,4 @@
-// Neon Serpent v0.1.0 — smoke tests for the pure sim (physics.js).
+// Neon Serpent v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, DIRS, DIR_LIST, opposite,
@@ -17,12 +17,12 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Serpent ' + VERSION);
-check('VERSION is 0.1.0', VERSION === '0.1.0');
+check('VERSION is 0.2.0', VERSION === '0.2.0');
 check('six directions defined', DIR_LIST.length === 6 && DIR_LIST.every((d) => DIRS[d]));
 check('opposites pair up', DIR_LIST.every((d) => opposite(opposite(d)) === d));
 
 // --- arena data sanity --------------------------------------------------------
-check('3 arenas defined', ARENAS.length === 3);
+check('12 arenas defined', ARENAS.length === 12);
 check('decision-bot parTicks strictly increasing (difficulty curve)',
   ARENAS.every((a, i) => i === 0 || a.parTicks > ARENAS[i - 1].parTicks),
   ARENAS.map((a) => a.parTicks).join(','));
@@ -49,6 +49,13 @@ for (const a of ARENAS) {
 check('arena 1 teaches with 3 cores', ARENAS[0].cores.length === 3);
 check('arena 2 has 4 cores', ARENAS[1].cores.length === 4);
 check('arena 3 has 5 cores', ARENAS[2].cores.length === 5);
+check('core counts climb across the curve (3,4,5,6,6,6,7,7,8,9,11,12)',
+  ARENAS.map((a) => a.cores.length).join(',') === '3,4,5,6,6,6,7,7,8,9,11,12',
+  ARENAS.map((a) => a.cores.length).join(','));
+check('every arena has a distinct name', new Set(ARENAS.map((a) => a.name)).size === 12);
+check('tick speeds tighten across the curve (faster late arenas)',
+  ARENAS.every((a, i) => i === 0 || a.tickMs < ARENAS[i - 1].tickMs),
+  ARENAS.map((a) => a.tickMs).join(','));
 check('arenaById finds arena 2', arenaById(2) && arenaById(2).id === 2);
 check('arenaById returns null for a bad id', arenaById(99) === null);
 

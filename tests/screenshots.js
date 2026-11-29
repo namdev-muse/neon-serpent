@@ -1,7 +1,7 @@
-// Neon Serpent v0.1.0 — size sweep screenshots.
+// Neon Serpent v0.2.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
-// at 1280x720, 2560x1080 and 1080x2340 (portrait), plus an arena-3
-// framing shot. Inspect every shot by eye: no clipped or overlapping
+// at 1280x720, 2560x1080 and 1080x2340 (portrait), plus arena-3,
+// arena-8 and arena-12 framing shots. Inspect every shot by eye: no clipped or overlapping
 // elements, no cut-off text, HUD fits, serpent/cores/gates
 // distinguishable. The 1280x720 menu + gameplay shots are also copied
 // to docs/screenshots/ for the README.
@@ -124,6 +124,21 @@ try {
     console.log('screenshots: arena3-1280x720.png saved');
     await context.close();
   }
+  // Arena-8 (Cathedral, tall) + arena-12 (Final Coil, largest) framing.
+  for (const n of [8, 12]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok', hasTouch: true });
+    const page = await context.newPage();
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`arena${n} console: ` + msg.text()); });
+    page.on('pageerror', (err) => errors.push(`arena${n} pageerror: ` + String(err)));
+    await page.route(THREE_URL, (route) => route.fulfill({ path: cached }));
+    await page.goto(`http://127.0.0.1:${port}/?arena=${n}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.__serpent && window.__serpent.state.phase === 'playing', null, { timeout: 30000 });
+    await page.evaluate(() => window.__serpent.autopilot(true));
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: path.join(SHOTS_DIR, `arena${n}-1280x720.png`), timeout: 120000 });
+    console.log(`screenshots: arena${n}-1280x720.png saved`);
+    await context.close();
+  }
   fs.mkdirSync(DOCS_DIR, { recursive: true });
   for (const [src, dst] of [
     ['menu-1280x720.png', 'menu-1280x720.png'],
@@ -137,7 +152,7 @@ try {
     errors.forEach((e) => console.error('  ' + e));
     process.exitCode = 1;
   } else {
-    console.log(`screenshots: done — 7 shots in ${SHOTS_DIR} (menu/gameplay copied to docs/screenshots/), zero console/page errors. INSPECT BY EYE.`);
+    console.log(`screenshots: done — 9 shots in ${SHOTS_DIR} (menu/gameplay copied to docs/screenshots/), zero console/page errors. INSPECT BY EYE.`);
   }
 } catch (err) {
   console.error('screenshots: FAIL —', err.message);

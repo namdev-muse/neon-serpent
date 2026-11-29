@@ -1,9 +1,9 @@
-// Neon Serpent v0.1.0 — headless browser render check.
+// Neon Serpent v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 core, by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
 //     arena 1 behind the menu), with no version/engine text anywhere
-//     the player can see, one clear primary Play action, 3 arena cards
+//     the player can see, one clear primary Play action, 12 arena cards
 //   - Play starts arena 1 with the HUD; the serpent glides ON SCREEN
 //     (screen-space asserted — the Drift M2 lesson); a queued turn
 //     bends it; a reversal is refused by name (Tide lesson)
@@ -129,9 +129,13 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
-  check('no version text on the player-facing menu', !/v0\.1\.0|0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
-  check('menu lists 3 arenas', await page.evaluate(() => window.__serpent.arenas.length === 3));
+  check('menu lists 12 arenas', await page.evaluate(() => window.__serpent.arenas.length === 12));
+  check('difficulty curve strictly increasing (parTicks)', await page.evaluate(() => {
+    const pars = window.__serpent.arenas.map((a) => a.parTicks);
+    return pars.every((p, i) => i === 0 || p > pars[i - 1]);
+  }));
   const demo1 = await page.evaluate(() => window.__serpent.info());
   check('live demo serpent exists behind the menu', demo1.phase === 'menu' && demo1.head !== null, JSON.stringify(demo1.head));
   await page.waitForTimeout(3000);
@@ -146,8 +150,8 @@ try {
   // --- arena select ---------------------------------------------------------
   await page.click('#btn-arenas');
   await page.waitForFunction(() => !document.getElementById('arenas').classList.contains('hidden'), null, { timeout: 5000 });
-  check('arena select shows 3 arena cards', await page.evaluate(() => document.querySelectorAll('#arena-grid .track-card').length === 3));
-  check('arena 1 unlocked, arenas 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('arena select shows 12 arena cards', await page.evaluate(() => document.querySelectorAll('#arena-grid .track-card').length === 12));
+  check('arena 1 unlocked, arenas 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#arena-grid .track-card')];
     return !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
@@ -254,6 +258,35 @@ try {
   console.log('render-check: arena 2 shot captured');
   await context2.close();
 
+  // --- late arenas: mid (8) + final (12) load, HUD, autopilot eats --------------
+  // Full clears of late arenas are gated by the bot harness (exact par
+  // ticks through step()); here we prove the big volumes render, the
+  // HUD counts are right, and the autopilot routes and eats in the
+  // real browser without errors.
+  const contextL = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const pageL = await newPage(contextL, 'late');
+  await pageL.goto(`http://127.0.0.1:${port}/?arena=8`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageL.waitForFunction(() => window.__serpent && window.__serpent.state.phase === 'playing', null, { timeout: 30000 });
+  check('?arena=8 jumps straight into arena 8 (Cathedral)', await pageL.evaluate(() => window.__serpent.state.arenaId === 8));
+  check('arena 8 has 7 cores', await pageL.evaluate(() => window.__serpent.info().total === 7));
+  check('arena 8 HUD names the arena', await pageL.evaluate(() => document.getElementById('hud-arena').textContent.includes('Cathedral')));
+  await pageL.evaluate(() => window.__serpent.autopilot(true));
+  await pageL.waitForFunction(() => window.__serpent.info().coresEaten >= 1, null, { timeout: 60000 });
+  check('autopilot eats a core in arena 8 (mid-curve routing works live)', true);
+  await pageL.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'arena8-1280x720.png') });
+  console.log('render-check: arena 8 shot captured');
+  await pageL.evaluate(() => window.__serpent.startArena(12));
+  await pageL.waitForFunction(() => window.__serpent.state.arenaId === 12 && window.__serpent.state.phase === 'playing', null, { timeout: 5000 });
+  check('arena 12 has 12 cores', await pageL.evaluate(() => window.__serpent.info().total === 12));
+  check('arena 12 HUD shows Cores 0/12', await pageL.evaluate(() => document.getElementById('hud-cores').textContent.includes('Cores 0/12')),
+    await pageL.evaluate(() => document.getElementById('hud-cores').textContent));
+  await pageL.evaluate(() => window.__serpent.autopilot(true));
+  await pageL.waitForFunction(() => window.__serpent.info().coresEaten >= 1, null, { timeout: 60000 });
+  check('autopilot eats a core in arena 12 (final volume renders + routes)', true);
+  await pageL.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'arena12-1280x720.png') });
+  console.log('render-check: arena 12 shot captured');
+  await contextL.close();
+
   // --- toggles + FPS guard -------------------------------------------------------
   const contextG = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
   const pageG = await newPage(contextG, 'fps-guard');
@@ -335,4 +368,4 @@ try {
 }
 
 if (failures.length > 0) { console.error(`render-check: ${failures.length} failure(s)`); process.exit(1); }
-console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 2, portrait)`);
+console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 2, arena 8, arena 12, portrait)`);

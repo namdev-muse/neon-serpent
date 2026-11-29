@@ -181,6 +181,8 @@ try {
     document.getElementById('hud-toast').textContent.includes('reverse')));
   check('reversal refusal keeps the heading', await page.evaluate(() => window.__serpent.info().dir === 'E'));
   check('reversal bundle fired (reverse counter)', await page.evaluate(() => window.__serpent.feel().fxCounts.reverse >= 1));
+  check('reversal pops its refusal at the head (M3 playtest fix)', await page.evaluate(() => /reverse/i.test(window.__serpent.feel().lastPop || '')),
+    await page.evaluate(() => window.__serpent.feel().lastPop));
   // Steering: queue U, heading becomes U within a tick.
   await page.evaluate(() => window.__serpent.turn('U'));
   await page.waitForFunction(() => window.__serpent.info().dir === 'U', null, { timeout: 10000 });

@@ -25,6 +25,15 @@ headless render check PASS with new M3 assertions (turn bundle,
 gates HUD, tempo lift, length readout, paused-turn refusal), size
 sweep eye-checked.
 
+The live FUN playtest returned GO-conditional: core, wall, paused-
+turn and HUD feedback all read strong, but the reversal toast could
+be overwritten by a core toast in the same second and the turn puff
+was subtle in stills. Fixed in the same run: the reversal now also
+pops "No reverse!" at the head (asserted in the render check) and
+the turn puff grew from 5 to 8 particles. Gate threading by hand
+remains latency-limited in the playtest tooling (as in M1/M2); the
+gate bundle is gated by smoke (event + atMin + score) and the bot.
+
 ## v0.2.0 — M2 arena craft (2026-11-29)
 
 Twelve hand-crafted arenas, each with its own volume, wall shape,

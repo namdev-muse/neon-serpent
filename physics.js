@@ -1,4 +1,4 @@
-// Neon Serpent v0.1.0 — pure simulation core (no DOM, no Three.js).
+// Neon Serpent v0.2.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon light-serpent arena: a glowing serpent glides through a
 // bounded voxel volume, one cell per tick. Steering is discrete
@@ -21,7 +21,7 @@
 // inputs. parTicks is the decision bot's clear tick count, verified
 // by tests/bot.js.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const DIRS = {
   E: { x: 1, y: 0, z: 0 },
@@ -87,7 +87,9 @@ export const ARENAS = [
     accent: '#ff2e9e',
     w: 8, h: 5, d: 8,
     start: [2, 2, 4], startDir: 'E',
-    walls: [[3, 2, 2], [3, 2, 5], [5, 2, 2], [5, 2, 5], [4, 1, 4]],
+    // M2 readability fix: the low block moved off the core/gate
+    // column (was [4,1,4], hiding the floor core from the camera).
+    walls: [[3, 2, 2], [3, 2, 5], [5, 2, 2], [5, 2, 5], [4, 1, 2]],
     cores: [[6, 2, 4], [6, 4, 1], [1, 4, 6], [4, 0, 4]],
     gates: [[4, 3, 4], [2, 1, 2]],
     tickMs: 215, parTicks: 27, parTime: 110,
@@ -99,10 +101,120 @@ export const ARENAS = [
     accent: '#ffdf2e',
     w: 9, h: 5, d: 9,
     start: [2, 2, 4], startDir: 'E',
-    walls: [[3, 3, 3], [3, 3, 5], [5, 3, 3], [5, 3, 5], [4, 1, 4], [2, 2, 7], [6, 2, 1]],
+    // M2 readability fix: the mid block dropped to the floor (was
+    // [4,1,4]) so the head reads clearly at spawn.
+    walls: [[3, 3, 3], [3, 3, 5], [5, 3, 3], [5, 3, 5], [4, 0, 4], [2, 2, 7], [6, 2, 1]],
     cores: [[7, 2, 4], [7, 4, 7], [1, 4, 1], [4, 0, 7], [4, 4, 4]],
     gates: [[4, 2, 1], [6, 1, 6]],
     tickMs: 195, parTicks: 34, parTime: 140,
+  }),
+  parseArena({
+    id: 4,
+    name: 'Spiral Stair',
+    hint: 'Six cores on a rising spiral. Climb, coil, descend — the stairs punish a straight line.',
+    accent: '#4d9dff',
+    w: 9, h: 6, d: 9,
+    start: [2, 1, 4], startDir: 'E',
+    walls: [[4, 1, 2], [4, 2, 2], [6, 3, 6], [6, 4, 6], [3, 4, 4], [5, 1, 6], [4, 3, 7]],
+    cores: [[7, 1, 4], [7, 5, 7], [1, 5, 1], [4, 3, 4], [1, 1, 7], [7, 3, 1]],
+    gates: [[4, 2, 4], [6, 5, 2]],
+    tickMs: 185, parTicks: 42, parTime: 160,
+  }),
+  parseArena({
+    id: 5,
+    name: 'Twin Pillars',
+    hint: 'Six cores between twin pillar rows. Climb the centre shaft — a gate waits at the top.',
+    accent: '#9d4dff',
+    w: 10, h: 5, d: 10,
+    start: [2, 2, 5], startDir: 'E',
+    walls: [[4, 2, 3], [4, 2, 6], [6, 2, 3], [6, 2, 6], [5, 1, 5], [5, 3, 5], [3, 0, 8], [7, 4, 1]],
+    cores: [[8, 2, 5], [8, 4, 8], [1, 4, 1], [5, 0, 5], [1, 0, 8], [8, 0, 1]],
+    gates: [[5, 4, 5], [3, 4, 5]],
+    tickMs: 180, parTicks: 48, parTime: 180,
+  }),
+  parseArena({
+    id: 6,
+    name: 'The Maw',
+    hint: 'A solid block sits in the middle like teeth. Route around it — your own body will narrow the gaps.',
+    accent: '#ff5470',
+    w: 10, h: 6, d: 10,
+    start: [2, 2, 5], startDir: 'E',
+    walls: [[4, 2, 4], [5, 2, 4], [4, 2, 5], [5, 2, 5], [4, 3, 4], [5, 3, 5], [3, 1, 2], [6, 4, 7], [7, 2, 2]],
+    cores: [[8, 2, 5], [8, 5, 8], [1, 5, 1], [4, 0, 5], [1, 0, 8], [8, 0, 1]],
+    gates: [[5, 4, 5], [2, 3, 2], [7, 1, 7]],
+    tickMs: 175, parTicks: 52, parTime: 200,
+  }),
+  parseArena({
+    id: 7,
+    name: 'Serpent Spine',
+    hint: 'A spine of walls splits the floor. Weave north and south — seven cores, no wasted turns.',
+    accent: '#7dff4d',
+    w: 11, h: 5, d: 9,
+    start: [2, 2, 4], startDir: 'E',
+    walls: [[3, 2, 2], [4, 2, 2], [6, 2, 6], [7, 2, 6], [5, 2, 4], [8, 1, 4], [2, 3, 6], [5, 2, 1], [5, 2, 7]],
+    cores: [[9, 2, 4], [9, 4, 7], [1, 4, 1], [5, 0, 4], [1, 0, 7], [9, 0, 1], [5, 4, 4]],
+    gates: [[5, 3, 4], [3, 1, 4], [7, 3, 2]],
+    tickMs: 170, parTicks: 54, parTime: 220,
+  }),
+  parseArena({
+    id: 8,
+    name: 'Cathedral',
+    hint: 'Seven high. Cores in the rafters and the crypt — use the full height or get boxed in.',
+    accent: '#22e6ff',
+    w: 10, h: 7, d: 10,
+    start: [2, 3, 5], startDir: 'E',
+    walls: [[4, 3, 3], [4, 3, 6], [6, 3, 3], [6, 3, 6], [5, 2, 5], [5, 4, 5], [3, 1, 5], [7, 5, 5]],
+    cores: [[8, 3, 5], [8, 6, 8], [1, 6, 1], [5, 0, 5], [1, 0, 8], [8, 0, 1], [5, 6, 5]],
+    gates: [[5, 5, 5], [3, 5, 5], [7, 1, 2]],
+    tickMs: 165, parTicks: 59, parTime: 240,
+  }),
+  parseArena({
+    id: 9,
+    name: 'Labyrinth',
+    hint: 'Eight cores in a broken maze. Every wall is a decision — remember where your tail is.',
+    accent: '#ff2e9e',
+    w: 11, h: 6, d: 11,
+    start: [2, 2, 5], startDir: 'E',
+    walls: [[3, 2, 3], [4, 2, 3], [6, 2, 7], [7, 2, 7], [5, 2, 5], [5, 3, 5], [3, 4, 7], [7, 1, 3], [8, 4, 5], [2, 2, 8]],
+    cores: [[9, 2, 5], [9, 5, 9], [1, 5, 1], [5, 0, 5], [1, 0, 9], [9, 0, 1], [5, 5, 5], [1, 2, 2]],
+    gates: [[5, 4, 5], [3, 3, 5], [7, 3, 5]],
+    tickMs: 160, parTicks: 63, parTime: 270,
+  }),
+  parseArena({
+    id: 10,
+    name: 'Coil Pit',
+    hint: 'Nine cores, four gates, a pit with no mercy. Spend gates early — length is the trap here.',
+    accent: '#ffdf2e',
+    w: 12, h: 6, d: 12,
+    start: [2, 2, 6], startDir: 'E',
+    walls: [[4, 2, 3], [4, 2, 8], [7, 2, 3], [7, 2, 8], [5, 2, 6], [6, 2, 6], [5, 1, 6], [6, 3, 6], [3, 4, 3], [8, 4, 8], [5, 4, 2], [6, 0, 9]],
+    cores: [[10, 2, 6], [10, 5, 10], [1, 5, 1], [5, 0, 6], [1, 0, 10], [10, 0, 1], [5, 5, 6], [1, 2, 1], [10, 2, 10]],
+    gates: [[6, 4, 6], [4, 3, 6], [8, 1, 6], [2, 1, 9]],
+    tickMs: 155, parTicks: 69, parTime: 310,
+  }),
+  parseArena({
+    id: 11,
+    name: 'Void Crown',
+    hint: 'Eleven cores crown the void. The corners are far and your body is long — plan three cores ahead.',
+    accent: '#9d4dff',
+    w: 12, h: 7, d: 12,
+    start: [2, 3, 6], startDir: 'E',
+    walls: [[4, 3, 4], [4, 3, 7], [7, 3, 4], [7, 3, 7], [5, 3, 5], [6, 3, 7], [5, 2, 6], [6, 4, 5], [3, 1, 6], [8, 5, 6], [5, 5, 2], [6, 1, 9], [9, 3, 3]],
+    cores: [[10, 3, 6], [10, 6, 10], [1, 6, 1], [5, 0, 6], [1, 0, 10], [10, 0, 1], [5, 6, 6], [1, 3, 1], [10, 3, 10], [6, 0, 10], [10, 6, 1]],
+    gates: [[6, 5, 6], [4, 5, 6], [8, 1, 3]],
+    tickMs: 150, parTicks: 71, parTime: 350,
+  }),
+  parseArena({
+    id: 12,
+    name: 'Final Coil',
+    hint: 'Twelve cores. The last coil. Everything you learned, at full speed — good luck, serpent.',
+    accent: '#ff5470',
+    w: 12, h: 7, d: 12,
+    start: [2, 3, 6], startDir: 'E',
+    walls: [[3, 3, 3], [4, 3, 3], [7, 3, 8], [8, 3, 8], [5, 3, 6], [6, 3, 6], [5, 2, 5], [6, 4, 7], [4, 1, 8], [7, 5, 3], [9, 3, 6], [2, 3, 9], [6, 3, 3], [5, 3, 9], [4, 5, 6], [7, 1, 6]],
+    cores: [[10, 3, 6], [10, 6, 10], [1, 6, 1], [5, 0, 6], [1, 0, 10], [10, 0, 1], [5, 6, 6], [1, 3, 1], [10, 3, 10], [6, 0, 10], [1, 6, 10], [10, 6, 1]],
+    gates: [[6, 5, 6], [4, 2, 6], [8, 2, 9], [3, 5, 3]],
+    tickMs: 145, parTicks: 74, parTime: 400,
   }),
 ];
 

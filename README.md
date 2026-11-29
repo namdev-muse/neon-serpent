@@ -30,18 +30,29 @@ trail. Growth is the risk: routing your own body is the skill.
 There is no auto-steer and no hint that names the next turn — the
 serpent's body shows its current state only.
 
-## Arenas (v0.1.0)
+## Arenas (v0.2.0)
 
 | # | Arena | Volume | Cores | Gates | Par (ticks) |
 |---|-------|--------|-------|-------|-------------|
 | 1 | First Coil | 7×4×7 | 3 | 1 | 14 |
 | 2 | Crosscurrent | 8×5×8 | 4 | 2 | 27 |
 | 3 | The Vault | 9×5×9 | 5 | 2 | 34 |
+| 4 | Spiral Stair | 9×6×9 | 6 | 2 | 42 |
+| 5 | Twin Pillars | 10×5×10 | 6 | 2 | 48 |
+| 6 | The Maw | 10×6×10 | 6 | 3 | 52 |
+| 7 | Serpent Spine | 11×5×9 | 7 | 3 | 54 |
+| 8 | Cathedral | 10×7×10 | 7 | 3 | 59 |
+| 9 | Labyrinth | 11×6×11 | 8 | 3 | 63 |
+| 10 | Coil Pit | 12×6×12 | 9 | 4 | 69 |
+| 11 | Void Crown | 12×7×12 | 11 | 3 | 71 |
+| 12 | Final Coil | 12×7×12 | 12 | 4 | 74 |
 
 Pars are the decision bot's clear tick counts (BFS routing to cores
 with a survival check — after eating, the head must still reach the
 tail), verified by the bot harness. They form a strictly increasing
-difficulty curve — 14, 27, 34 — with no cliff.
+difficulty curve — 14, 27, 34, 42, 48, 52, 54, 59, 63, 69, 71, 74 —
+with no cliff, and the tick speed tightens arena by arena (240ms
+down to 145ms) so late arenas are faster as well as longer.
 
 ## Controls
 

@@ -1,4 +1,4 @@
-// Neon Serpent v0.1.0 — Three.js renderer + menus + game feel.
+// Neon Serpent v0.2.0 — Three.js renderer + menus + game feel.
 // The simulation lives in physics.js (pure, no DOM); this file owns
 // the 3D scene, the screen stack, input, Web Audio SFX/music and the
 // feel tiers. Voxel cells (x east, y up, z south) map to world

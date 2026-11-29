@@ -1,5 +1,25 @@
 # Neon Serpent — devlog
 
+## v0.2.0 — M2 arena craft (2026-11-29)
+
+Twelve hand-crafted arenas, each with its own volume, wall shape,
+core/gate placement and tick speed. The decision bot's clear ticks
+(pars) rise strictly arena by arena — 14, 27, 34, 42, 48, 52, 54,
+59, 63, 69, 71, 74 — with no cliff, and the tick tightens from
+240ms down to 145ms, so late arenas are faster as well as longer.
+New arenas: Spiral Stair, Twin Pillars, The Maw, Serpent Spine,
+Cathedral, Labyrinth, Coil Pit, Void Crown, Final Coil. Two M1
+readability fixes ride along: arena 3's mid block dropped to the
+floor so the head reads at spawn, and arena 2's low block moved off
+the core column so the floor core is no longer hidden.
+
+Bot gates hold on all 12: the decision bot (BFS + survival check)
+clears every arena in exactly par ticks; random-turn (0/50),
+spam-one-direction and no-input bots lose everywhere. Smoke 126/126,
+headless render check PASS (autopilot eats cores in arenas 8 and
+12), size sweep eye-checked. Built during the 08:00 milestone run;
+verified, pushed and playtested live by the 10:00 run.
+
 ## v0.1.0 — M1 core (2026-11-29)
 
 The seventeenth game, and the third 3D game of the loop: a neon

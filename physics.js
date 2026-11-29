@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — pure simulation core (no DOM, no Three.js).
+// Neon Serpent v0.4.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon light-serpent arena: a glowing serpent glides through a
 // bounded voxel volume, one cell per tick. Steering is discrete
@@ -21,7 +21,7 @@
 // inputs. parTicks is the decision bot's clear tick count, verified
 // by tests/bot.js.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const DIRS = {
   E: { x: 1, y: 0, z: 0 },
@@ -337,13 +337,23 @@ export function step(run, dir) {
     run.coresScore += CORE_SCORE;
     run.score += CORE_SCORE;
     outcome = 'core';
-    run.lastEvent = { type: 'core', index: core.index, eaten: coresEaten(run), total: run.cores.length, score: CORE_SCORE, length: run.body.length };
-    if (allCoresEaten(run)) {
-      run.phase = 'won';
-      run.scoreParts = computeScore(run);
-      run.score = run.scoreParts.total;
-      run.lastEvent = { type: 'won' };
-      return 'won';
+    if (run.endless) {
+      // Endless Serpent (M4): cores respawn forever — there is no
+      // clear, only how far the coil rides. The eaten core reappears
+      // at a seeded free cell and the tick tightens per core.
+      run.endlessCores += 1;
+      run.arena.tickMs = Math.max(ENDLESS_MIN_TICK_MS, ENDLESS_BASE_TICK_MS - run.endlessCores * ENDLESS_TICK_STEP);
+      respawnCell(run, core);
+      run.lastEvent = { type: 'core', index: core.index, eaten: run.endlessCores, total: 0, score: CORE_SCORE, length: run.body.length, endless: true };
+    } else {
+      run.lastEvent = { type: 'core', index: core.index, eaten: coresEaten(run), total: run.cores.length, score: CORE_SCORE, length: run.body.length };
+      if (allCoresEaten(run)) {
+        run.phase = 'won';
+        run.scoreParts = computeScore(run);
+        run.score = run.scoreParts.total;
+        run.lastEvent = { type: 'won' };
+        return 'won';
+      }
     }
   }
   const gate = gateAt(run, nx, ny, nz);
@@ -355,6 +365,12 @@ export function step(run, dir) {
     const trimmedTo = Math.max(MIN_LENGTH, before - GATE_TRIM);
     run.body = run.body.slice(0, trimmedTo);
     outcome = 'gate';
+    if (run.endless) {
+      // Endless gates re-arm at a new seeded cell — length control
+      // stays available, but never where you left it (M4).
+      run.endlessGates += 1;
+      respawnCell(run, gate);
+    }
     // atMin names the no-trim case so the game layer can say so out
     // loud — a gate at minimum length must never read as a dead event
     // (M2 known issue, closed in M3).
@@ -474,12 +490,136 @@ export function runBot(arena, maxTicks = 4000) {
   return { won: run.phase === 'won', ticks: run.ticks, score: run.score, phase: run.phase, loseReason: run.loseReason };
 }
 
+// ---------------------------------------------------------------- endless (M4)
+// Endless Serpent: one seeded volume, cores and gates respawn
+// forever, the tick tightens with every core eaten. There is no
+// clear — the run ends when the coil crashes, and the best (cores +
+// score) is banked. The wall layout and every respawn come from the
+// run's seed, so a seed always plays the same arena.
+export const ENDLESS_W = 12;
+export const ENDLESS_H = 7;
+export const ENDLESS_D = 12;
+export const ENDLESS_WALLS = 14;
+export const ENDLESS_CORES = 3;
+export const ENDLESS_GATES = 2;
+export const ENDLESS_BASE_TICK_MS = 200;
+export const ENDLESS_MIN_TICK_MS = 110;
+export const ENDLESS_TICK_STEP = 2;
+
+export function generateEndlessArena(seed) {
+  const rng = mulberry32((seed >>> 0) || 1);
+  const start = { x: 2, y: 3, z: 6 };
+  const walls = new Set();
+  let guard = 0;
+  while (walls.size < ENDLESS_WALLS && guard++ < 500) {
+    const x = 1 + Math.floor(rng() * (ENDLESS_W - 2));
+    const y = Math.floor(rng() * ENDLESS_H);
+    const z = 1 + Math.floor(rng() * (ENDLESS_D - 2));
+    // Keep the spawn corridor clear: the opening line east from the
+    // start must be safe for at least 5 ticks (M2 lesson).
+    if (y === start.y && z === start.z && x <= 7) continue;
+    // Keep the start body clear.
+    if (y === start.y && z === start.z && x >= start.x - START_LENGTH && x <= start.x) continue;
+    walls.add(cellKey(x, y, z));
+  }
+  return {
+    id: 0,
+    name: 'Endless Serpent',
+    hint: 'Endless Serpent: cores respawn forever and the tick tightens with every core. Gates re-arm elsewhere. Ride the coil as far as you can.',
+    accent: '#ff2e9e',
+    w: ENDLESS_W, h: ENDLESS_H, d: ENDLESS_D,
+    start, startDir: 'E',
+    walls,
+    cores: [], gates: [],
+    tickMs: ENDLESS_BASE_TICK_MS, parTicks: 0, parTime: 0,
+  };
+}
+// Pick a seeded free cell for a core/gate (re)spawn: in bounds, not
+// a wall, not on the body, not on another live core or gate.
+function pickFreeCell(run) {
+  const arena = run.arena;
+  const blocked = new Set(arena.walls);
+  for (const c of run.body) blocked.add(cellKey(c.x, c.y, c.z));
+  for (const c of run.cores) if (!c.eaten) blocked.add(cellKey(c.x, c.y, c.z));
+  for (const g of run.gates) if (!g.used) blocked.add(cellKey(g.x, g.y, g.z));
+  const free = [];
+  for (let x = 0; x < arena.w; x++) {
+    for (let y = 0; y < arena.h; y++) {
+      for (let z = 0; z < arena.d; z++) {
+        if (!blocked.has(cellKey(x, y, z))) free.push({ x, y, z });
+      }
+    }
+  }
+  if (free.length === 0) return null;
+  return free[Math.floor(run.rng() * free.length)];
+}
+function respawnCell(run, item) {
+  const cell = pickFreeCell(run);
+  if (!cell) return; // volume full — leave the item where it was
+  item.x = cell.x; item.y = cell.y; item.z = cell.z;
+  if ('eaten' in item) item.eaten = false;
+  if ('used' in item) item.used = false;
+}
+export function createEndlessRun(seed = 1) {
+  const arena = generateEndlessArena(seed);
+  const run = createRun(arena);
+  run.endless = true;
+  run.seed = seed >>> 0;
+  run.rng = mulberry32((run.seed ^ 0x9e3779b9) >>> 0);
+  run.endlessCores = 0;
+  run.endlessGates = 0;
+  run.cores = [];
+  run.gates = [];
+  for (let i = 0; i < ENDLESS_CORES; i++) {
+    const c = { x: 0, y: 0, z: 0, index: i, eaten: true };
+    run.cores.push(c);
+    respawnCell(run, c);
+  }
+  for (let i = 0; i < ENDLESS_GATES; i++) {
+    const g = { x: 0, y: 0, z: 0, index: i, used: true };
+    run.gates.push(g);
+    respawnCell(run, g);
+  }
+  // The renderer builds core/gate visuals from arena.cores/gates —
+  // point them at the run's live lists so respawns move the meshes.
+  arena.cores = run.cores;
+  arena.gates = run.gates;
+  return run;
+}
+// Cores eaten in this run, campaign or endless (endless cores
+// respawn, so the eaten flags alone would read 0 forever).
+export function runCoreCount(run) {
+  return run.endless ? run.endlessCores : coresEaten(run);
+}
+// Run the decision bot in Endless Serpent to the tick cap (or the
+// crash). Used by the bot harness gates: the bot must ride far.
+export function runEndlessBot(seed, maxTicks = 4000) {
+  const run = createEndlessRun(seed);
+  while (run.phase === 'playing' && run.ticks < maxTicks) {
+    step(run, decideBotMove(run));
+  }
+  return { cores: run.endlessCores, ticks: run.ticks, score: run.score, phase: run.phase, loseReason: run.loseReason };
+}
+
+// ---------------------------------------------------------------- ranks (M4)
+// Per-arena clear ranks from ticks vs the decision bot's par: S is a
+// clean route (within 1.5x par), A is solid (within 2.2x), B is any
+// clear. The best rank is kept independently of the best score.
+export const RANK_ORDER = { B: 1, A: 2, S: 3 };
+export function rankFor(arena, ticks) {
+  if (!arena || !arena.parTicks || typeof ticks !== 'number') return 'B';
+  if (ticks <= Math.ceil(arena.parTicks * 1.5)) return 'S';
+  if (ticks <= Math.ceil(arena.parTicks * 2.2)) return 'A';
+  return 'B';
+}
+
 // ---------------------------------------------------------------- save
 export function defaultSave() {
   return {
     version: 1,
-    best: {}, // arenaId -> { score, ticks, time, won }
+    best: {}, // arenaId -> { score, ticks, time, won, rank? }
     unlocked: 1, // highest arena id unlocked
+    endless: { bestCores: 0, bestScore: 0 }, // M4: Endless Serpent bests
     settings: {
       muted: false, volume: 60, shake: 100, music: true, sfx: true,
       flash: true, textSize: 'normal', contrast: false,
@@ -495,12 +635,25 @@ export function parseSave(raw) {
     const best = {};
     for (const [id, entry] of Object.entries(s.best || {})) {
       if (!entry || typeof entry !== 'object') continue;
-      best[id] = { ...entry };
+      const kept = { ...entry };
+      // M4: validate the rank; backfill it for pre-M4 saves from the
+      // banked tick count so old clears show their badge too.
+      if (kept.rank !== undefined && !['S', 'A', 'B'].includes(kept.rank)) delete kept.rank;
+      if (!kept.rank && kept.won && typeof kept.ticks === 'number') {
+        const arena = arenaById(Number(id));
+        if (arena) kept.rank = rankFor(arena, kept.ticks);
+      }
+      best[id] = kept;
     }
+    const endlessRaw = (s.endless && typeof s.endless === 'object') ? s.endless : {};
     return {
       version: 1,
       best,
       unlocked: Number.isInteger(s.unlocked) ? clamp(s.unlocked, 1, ARENAS.length) : 1,
+      endless: {
+        bestCores: Number.isInteger(endlessRaw.bestCores) && endlessRaw.bestCores > 0 ? endlessRaw.bestCores : 0,
+        bestScore: Number.isInteger(endlessRaw.bestScore) && endlessRaw.bestScore > 0 ? endlessRaw.bestScore : 0,
+      },
       settings: { ...d.settings, ...(s.settings || {}) },
     };
   } catch {
@@ -510,15 +663,34 @@ export function parseSave(raw) {
 export function recordBest(save, arenaId, result) {
   if (!result.won) return save;
   const prev = save.best[arenaId];
-  if (!prev || result.score > prev.score) {
+  const better = !prev || result.score > prev.score;
+  // M4: the best rank is kept independently of the best score — a
+  // fast clear with a lower score still earns its badge.
+  let rank = prev ? prev.rank : undefined;
+  const r = rankFor(arenaById(arenaId), result.ticks);
+  if (r && (!rank || RANK_ORDER[r] > RANK_ORDER[rank])) rank = r;
+  if (better) {
     save.best[arenaId] = { score: result.score, ticks: result.ticks, time: result.time, won: true };
   }
+  if (rank && save.best[arenaId]) save.best[arenaId].rank = rank;
   if (arenaId < ARENAS.length && save.unlocked < arenaId + 1) save.unlocked = arenaId + 1;
   return save;
 }
 export function isArenaUnlocked(save, arenaId) {
   return arenaId <= save.unlocked;
 }
+// M4: Endless Serpent unlocks by clearing arena 1 — the core must be
+// taught before the coil rides forever (Surge pattern).
+export function isEndlessUnlocked(save) { return (save.unlocked || 1) >= 2; }
+// M4: bank an Endless Serpent run's cores + score (max-only, so a
+// worse run never overwrites a better one; safe to call on quit).
+export function recordEndlessBest(save, cores, score) {
+  if (!save.endless) save.endless = { bestCores: 0, bestScore: 0 };
+  if (cores > save.endless.bestCores) save.endless.bestCores = cores;
+  if (score > save.endless.bestScore) save.endless.bestScore = score;
+  return save;
+}
+export function bestEndless(save) { return save.endless || { bestCores: 0, bestScore: 0 }; }
 
 // ---------------------------------------------------------------- feedback
 // Game-feel tiers (same shape as the other games): every event fires a

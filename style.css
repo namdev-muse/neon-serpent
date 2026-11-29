@@ -1,4 +1,4 @@
-/* Neon Serpent v0.3.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
+/* Neon Serpent v0.4.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
 :root {
   --cyan: #22e6ff;
   --magenta: #ff2e9e;
@@ -93,6 +93,21 @@ h2 {
 .menu-best:empty, .set-hint:empty { display: none; }
 .webgl-error { color: var(--danger); font-weight: 600; }
 .big-score { font-size: 1.6rem; color: var(--gold); margin: 6px 0; font-weight: 700; }
+/* Clear ranks (M4): S gold, A cyan, B muted — same badge on arena
+   cards and the complete screen. */
+.complete-rank {
+  font-size: 2rem; font-weight: 900; letter-spacing: 0.1em; margin: 2px 0;
+  color: var(--muted); text-shadow: 0 0 16px rgba(157, 184, 214, 0.5);
+}
+.complete-rank.rank-S { color: var(--gold); text-shadow: 0 0 22px rgba(255, 223, 46, 0.8); }
+.complete-rank.rank-A { color: var(--cyan); text-shadow: 0 0 22px rgba(34, 230, 255, 0.8); }
+.rank-badge {
+  font-weight: 800; border: 1px solid currentColor; border-radius: 999px;
+  padding: 0 8px; white-space: nowrap;
+}
+.rank-badge.rank-S { color: var(--gold); }
+.rank-badge.rank-A { color: var(--cyan); }
+.rank-badge.rank-B { color: var(--muted); }
 .gameover-detail { font-size: 1.05rem; font-weight: 400; color: var(--text); margin: 6px 0; line-height: 1.5; }
 .complete-best { color: var(--muted); margin: 4px 0; }
 #complete p, #gameover p { margin: 5px 0; }

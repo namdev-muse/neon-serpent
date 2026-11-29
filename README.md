@@ -26,9 +26,36 @@ trail. Growth is the risk: routing your own body is the skill.
   your tail just left is safe to enter.
 - Score = clear bonus (1000) + cores + gates + time bonus. Best
   score is saved per arena; clearing an arena unlocks the next.
+  Fast clears earn a **rank** — S within 1.5× the bot par ticks, A
+  within 2.2×, B for any clear — shown as a badge on the arena
+  cards and the complete screen. The best rank is kept even if a
+  later clear scores higher but runs slower.
+- **Endless Serpent** (unlocks after Arena 1): one seeded 12×7×12
+  arena where cores respawn forever, gates re-arm at a new cell,
+  and the tick tightens by 2ms per core (200ms → 110ms floor).
+  There is no clear — the run ends when the coil crashes, and your
+  best cores + score are saved. A seed always plays the same arena.
 
 There is no auto-steer and no hint that names the next turn — the
 serpent's body shows its current state only.
+
+## Progression (v0.4.0)
+
+Two depth systems on top of the 12-arena campaign. **Ranks:**
+every clear is graded S/A/B from its tick count against the
+decision bot's par (S ≤ 1.5× par, A ≤ 2.2×, else B); the best rank
+per arena is saved independently of the best score and shown on
+the arena cards and the complete screen — pre-v0.4.0 saves get
+their rank backfilled from the banked tick count. **Endless
+Serpent:** a seeded 12×7×12 volume with 14 seeded wall blocks, 3
+cores and 2 gates live at all times; eaten cores respawn at a new
+seeded cell, threaded gates re-arm elsewhere, and the tick
+tightens 2ms per core from 200ms to a 110ms floor. Score is cores
++ gates only; the best cores and score are banked (max-only, also
+on quit). Endless unlocks by clearing Arena 1. The bot harness
+gates it: the decision bot rides 489–514 cores per seed in 4000
+ticks (≥80 cores in the 1200-tick gate) while random-turn and
+no-input bots fail near the start.
 
 ## Feel (v0.3.0)
 
@@ -78,7 +105,8 @@ down to 145ms) so late arenas are faster as well as longer.
 - Esc closes panels, Enter confirms on menus
 
 Playtest path (not in the player UI): `?arena=N` jumps into an
-arena, `?unlock=1` unlocks all arenas.
+arena, `?unlock=1` unlocks all arenas, `?endless=1&seed=N` starts
+Endless Serpent on a fixed seed.
 
 ## Tech
 
@@ -106,7 +134,10 @@ npm run serve         # local server on :8943
 The bot harness gates every arena: the decision bot clears in
 exactly par ticks through the public step hook; no-input,
 spam-one-direction and random-turn bots (50 seeds/arena) must fail —
-turning at random is not a strategy.
+turning at random is not a strategy. Endless Serpent is gated the
+same way: the decision bot must ride far (≥80 cores in 1200 ticks
+on seeds 1–5) while random-turn (≤2 cores) and no-input bots fail
+near the start.
 
 ## License
 

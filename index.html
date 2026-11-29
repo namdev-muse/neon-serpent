@@ -63,11 +63,13 @@
     <p id="webgl-error" class="webgl-error hidden">3D graphics couldn't start in this browser — Neon Serpent needs WebGL. Try a recent Chrome, Edge or Firefox on a device with graphics support.</p>
     <div class="menu-col menu-actions">
       <button id="btn-play" class="btn primary" type="button">Play</button>
+      <button id="btn-endless" class="btn" type="button">Endless Serpent</button>
       <button id="btn-arenas" class="btn" type="button">Arenas</button>
       <button id="btn-howto" class="btn" type="button">How to Play</button>
       <button id="btn-settings" class="btn" type="button">Settings</button>
       <button id="btn-mute-menu" class="btn small" type="button">Sound: On</button>
       <p id="menu-best" class="menu-best"></p>
+      <p id="menu-endless-best" class="menu-best"></p>
       <p id="menu-hint" class="menu-best"></p>
     </div>
     <div class="menu-col menu-setup">
@@ -96,7 +98,8 @@
       <li><strong>Energy cores</strong> are the goal: eat <strong>every core</strong> to clear the arena. Each core grows the serpent by one segment and scores — the longer you get, the less room you have. <strong>Growth is the risk.</strong></li>
       <li><strong>Gold gates</strong> are length control: thread one (pass your head through the ring) for bonus score and to <strong>shed two segments</strong>. Each gate works once per run.</li>
       <li>Hit a <strong>wall</strong> or your own <strong>trail</strong> and the run ends. The cell your tail just left is safe to enter.</li>
-      <li>Score comes from the clear, the cores, the gates and your time. Clearing an arena unlocks the next; your best score is saved per arena.</li>
+      <li>Score comes from the clear, the cores, the gates and your time. Clearing an arena unlocks the next; your best score is saved per arena. Fast clears earn a <strong>rank</strong> — S for a clean route, A for a solid one, B for any clear — shown on the arena cards.</li>
+      <li><strong>Endless Serpent</strong> (unlocks after Arena 1): one seeded arena where cores respawn forever, gates re-arm elsewhere, and the tick tightens with every core. There is no clear — ride the coil as far as you can; your best cores and score are saved.</li>
     </ul>
     <h3>Controls</h3>
     <ul class="howto-list">
@@ -148,6 +151,7 @@
 <div id="complete" class="overlay hidden">
   <div class="panel">
     <h2 id="complete-title">Arena Cleared</h2>
+    <p id="complete-rank" class="complete-rank">Rank B</p>
     <p id="complete-score" class="big-score">Score 0</p>
     <p id="complete-parts"></p>
     <p id="complete-detail"></p>

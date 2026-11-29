@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — Three.js renderer + menus + game feel.
+// Neon Serpent v0.4.0 — Three.js renderer + menus + game feel.
 // The simulation lives in physics.js (pure, no DOM); this file owns
 // the 3D scene, the screen stack, input, Web Audio SFX/music and the
 // feel tiers. Voxel cells (x east, y up, z south) map to world
@@ -12,12 +12,13 @@ import {
   createRun, startRun, step, head, length, coresEaten, allCoresEaten,
   decideBotMove, defaultSave, serializeSave, parseSave, recordBest,
   isArenaUnlocked, FEEDBACK, CORE_SCORE, GATE_SCORE, musicLiftFor, musicTempoFor,
+  createEndlessRun, recordEndlessBest, isEndlessUnlocked, bestEndless, runCoreCount, rankFor,
 } from './physics.js';
 
 const SAVE_KEY = 'neon-serpent-save-v1';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const MAX_SEGMENTS = 96;
+const MAX_SEGMENTS = 128;
 
 // ---------------------------------------------------------------- save
 let save = defaultSave();
@@ -120,7 +121,9 @@ function playSfx(name) {
 const SCALE = [0, 3, 5, 7, 10, 12, 15];
 function musicLift() {
   const run = state.phase === 'menu' ? state.demoRun : state.run;
-  return musicLiftFor(run ? coresEaten(run) : 0);
+  // Endless cores respawn, so the eaten flags read 0 — count via the
+  // run's own counter so the lift keeps rising (M4).
+  return musicLiftFor(run ? runCoreCount(run) : 0);
 }
 function scheduleMusic() {
   if (!audioCtx || !musicPlaying || state.muted || !musicOn) return;
@@ -486,17 +489,25 @@ function placeSerpent(run, alpha) {
 }
 function syncArenaVisuals(run, t) {
   for (const v of coreVisuals) {
-    const eaten = run.cores[v.index].eaten;
+    const core = run.cores[v.index];
+    const eaten = core.eaten;
     v.gem.visible = !eaten;
     v.pillar.visible = !eaten;
     if (!eaten) {
-      v.gem.position.y = v.baseY + Math.sin(t * 2.2 + v.index * 1.7) * 0.08;
+      // Position from the live cell every frame: campaign cores are
+      // static, Endless cores respawn elsewhere (M4).
+      const w = cellToWorld(currentArena, core.x, core.y, core.z);
+      v.gem.position.set(w.x, w.y + Math.sin(t * 2.2 + v.index * 1.7) * 0.08, w.z);
+      v.pillar.position.set(w.x, w.y, w.z);
       v.gem.rotation.y = t * 1.6;
       v.gem.rotation.x = Math.sin(t * 1.3 + v.index) * 0.4;
     }
   }
   for (const v of gateVisuals) {
-    const used = run.gates[v.index].used;
+    const gate = run.gates[v.index];
+    const used = gate.used;
+    const w = cellToWorld(currentArena, gate.x, gate.y, gate.z);
+    v.torus.position.set(w.x, w.y, w.z);
     v.torus.rotation.y = t * 1.2;
     v.torus.material.emissiveIntensity = used ? 0.15 : 1.1 + Math.sin(t * 3 + v.index) * 0.25;
     v.torus.material.opacity = used ? 0.35 : 1;
@@ -552,8 +563,13 @@ function doTick(run, dir, isDemo = false) {
     feedback('turn', pos);
   }
   if (outcome === 'core' && ev) {
-    feedback('core', { ...pos, hex: '#7dff4d' }, `+${CORE_SCORE} Core ${ev.eaten}/${ev.total}`);
-    toast(`Core eaten! (${ev.eaten}/${ev.total}) — length ${length(run)}`);
+    if (ev.endless) {
+      feedback('core', { ...pos, hex: '#7dff4d' }, `+${CORE_SCORE} Core ${ev.eaten}`);
+      toast(`Core ${ev.eaten} — length ${length(run)} · tick ${run.arena.tickMs}ms`);
+    } else {
+      feedback('core', { ...pos, hex: '#7dff4d' }, `+${CORE_SCORE} Core ${ev.eaten}/${ev.total}`);
+      toast(`Core eaten! (${ev.eaten}/${ev.total}) — length ${length(run)}`);
+    }
   } else if (outcome === 'gate' && ev) {
     // The pop names the bonus and the trim (or the minimum-length
     // no-trim) so a gate never reads as a dead event (M3).
@@ -619,7 +635,7 @@ function buildArenaCards(container, onPick) {
     card.disabled = !unlocked;
     card.innerHTML = `<span class="tc-name">${arena.id}. ${arena.name}</span>` +
       `<span class="tc-meta">${arena.cores.length} cores · ${arena.gates.length} gate${arena.gates.length > 1 ? 's' : ''} · par ${arena.parTicks} ticks</span>` +
-      `<span class="tc-best">${best ? 'Best ' + best.score : (unlocked ? 'Not cleared yet' : 'Locked — clear the previous arena')}</span>`;
+      `<span class="tc-best">${best ? 'Best ' + best.score + (best.rank ? ` · <span class="rank-badge rank-${best.rank}">Rank ${best.rank}</span>` : '') : (unlocked ? 'Not cleared yet' : 'Locked — clear the previous arena')}</span>`;
     card.addEventListener('click', () => onPick(arena.id));
     hoverFeedback(card);
     container.appendChild(card);
@@ -631,6 +647,17 @@ function updateMenuText() {
   $('menu-hint').textContent = '';
   const arena = arenaById(state.arenaId);
   $('arena-hint').textContent = arena ? `Selected: ${arena.name} — ${arena.hint}` : '';
+  // Endless Serpent (M4): locked until arena 1 is cleared; the best
+  // cores/score ride under the button once banked.
+  const eb = bestEndless(save);
+  const endlessBtn = $('btn-endless');
+  if (endlessBtn) {
+    endlessBtn.disabled = !isEndlessUnlocked(save);
+    endlessBtn.textContent = isEndlessUnlocked(save) ? 'Endless Serpent' : 'Endless Serpent (clear Arena 1)';
+  }
+  $('menu-endless-best').textContent = eb.bestCores > 0
+    ? `Endless best: ${eb.bestCores} cores · ${eb.bestScore} pts`
+    : '';
 }
 function updateMuteButtons() {
   const label = state.muted ? 'Sound: Off' : 'Sound: On';
@@ -698,13 +725,43 @@ function startArena(id, unlockedOverride = false) {
   state.arenaId = id;
   beginRun(startRun(id));
 }
+// Endless Serpent (M4): seeded volume, cores/gates respawn, tick
+// tightens per core. A fresh seed per run unless one is pinned
+// (?endless=1&seed=N playtest path, not player-facing UI).
+function startEndless(seed, unlockedOverride = false) {
+  if (!unlockedOverride && !isEndlessUnlocked(save)) return;
+  const s = Number.isInteger(seed) && seed > 0 ? seed : (Date.now() % 1000000000) + 1;
+  state.endlessSeed = s;
+  beginRun(createEndlessRun(s));
+}
 function restartArena() {
+  if (state.run && state.run.endless) { startEndless(state.endlessSeed, true); return; }
   startArena(state.arenaId, true);
 }
 function endRun() {
   const run = state.run;
   if (!run) return;
   hideToast();
+  if (run.endless) {
+    // Endless Serpent (M4): the run always ends in a crash; bank the
+    // cores + score (max-only) and name the cause like the campaign.
+    state.phase = 'gameover';
+    const before = bestEndless(save);
+    const newBest = run.endlessCores > before.bestCores || run.score > before.bestScore;
+    recordEndlessBest(save, run.endlessCores, run.score);
+    persistSave();
+    const eb = bestEndless(save);
+    $('gameover-title').textContent = 'Endless Over';
+    $('gameover-detail').textContent = run.loseReason === 'wall'
+      ? `The serpent hit a wall on tick ${run.ticks} after ${run.endlessCores} cores at length ${length(run)} (tick ${run.arena.tickMs}ms). The coil rides again.`
+      : `The serpent bit its own trail on tick ${run.ticks} after ${run.endlessCores} cores at length ${length(run)} (tick ${run.arena.tickMs}ms). Gates shed length — use them before the coil tightens.`;
+    $('gameover-best').textContent = `Score ${run.score}${newBest ? ' — new best!' : ''} · Endless best: ${eb.bestCores} cores · ${eb.bestScore} pts`;
+    $('touch-controls').classList.add('hidden');
+    screenStack = ['gameover'];
+    showOnly('gameover');
+    focusFirst('gameover');
+    return;
+  }
   if (run.phase === 'won') {
     state.phase = 'complete';
     recordBest(save, run.arena.id, { won: true, score: run.score, ticks: run.ticks, time: run.time });
@@ -712,6 +769,11 @@ function endRun() {
     const last = run.arena.id === ARENAS.length;
     $('complete-title').textContent = last ? 'All Arenas Clear' : 'Arena Cleared';
     $('complete-score').textContent = 'Score ' + run.score;
+    // Clear rank (M4): S within 1.5x par ticks, A within 2.2x, else B.
+    const rank = rankFor(run.arena, run.ticks);
+    const rankEl = $('complete-rank');
+    rankEl.textContent = `Rank ${rank}`;
+    rankEl.className = 'complete-rank rank-' + rank;
     $('complete-parts').textContent = `Clear ${run.scoreParts.clear} + Cores ${run.scoreParts.cores} + Gates ${run.scoreParts.gates} + Time ${run.scoreParts.time} = ${run.scoreParts.total}`;
     $('complete-detail').textContent = `${run.ticks} ticks (par ${run.arena.parTicks}) in ${fmtTime(run.time)} · final length ${length(run)}`;
     const best = save.best[run.arena.id];
@@ -736,6 +798,12 @@ function endRun() {
   }
 }
 function quitToMenu() {
+  // Banking on quit too (M4): an Endless run abandoned mid-coil still
+  // counts — recordEndlessBest is max-only, so this never hurts.
+  if (state.run && state.run.endless && state.run.phase === 'playing') {
+    recordEndlessBest(save, state.run.endlessCores, state.run.score);
+    persistSave();
+  }
   showMenu();
 }
 function pauseGame() {
@@ -760,6 +828,19 @@ function togglePause() {
 function updateHUD() {
   const run = state.run;
   if (!run) return;
+  if (run.endless) {
+    // Endless HUD (M4): current run state only — cores ridden, gates
+    // threaded, live tick speed; best from the endless bank.
+    $('hud-arena').textContent = 'Endless Serpent';
+    const eb = bestEndless(save);
+    $('hud-best').textContent = eb.bestScore > 0 ? 'Best ' + eb.bestScore : 'Best —';
+    $('hud-time').textContent = fmtTime(run.time);
+    $('hud-cores').textContent = `Cores ${run.endlessCores}`;
+    $('hud-length').textContent = `Length ${length(run)}`;
+    $('hud-gates').textContent = `Gates ${run.endlessGates}`;
+    $('hud-score').textContent = `Score ${run.score}`;
+    return;
+  }
   $('hud-arena').textContent = `Arena ${run.arena.id} — ${run.arena.name}`;
   const best = save.best[run.arena.id];
   $('hud-best').textContent = best ? 'Best ' + best.score : 'Best —';
@@ -886,6 +967,7 @@ if (renderer) {
 // ---------------------------------------------------------------- buttons
 document.querySelectorAll('.btn, .icon-btn').forEach(hoverFeedback);
 $('btn-play').addEventListener('click', () => { ensureAudio(); startArena(state.arenaId); });
+$('btn-endless').addEventListener('click', () => { ensureAudio(); startEndless(); });
 $('btn-arenas').addEventListener('click', () => {
   buildArenaCards($('arena-grid'), (id) => startArena(id));
   $('arenas-hint').textContent = 'Clear an arena to unlock the next. Eat every core; gates shed length.';
@@ -1092,12 +1174,15 @@ function info() {
     phase: state.phase,
     version: VERSION,
     arenaId: state.arenaId,
+    endless: !!(run && run.endless),
+    seed: run && run.endless ? run.seed : null,
+    tickMs: arena.tickMs,
     head: h ? { ...h } : null,
     dir: run ? run.dir : null,
     length: run ? length(run) : 0,
-    coresEaten: run ? coresEaten(run) : 0,
+    coresEaten: run ? runCoreCount(run) : 0,
     total: arena.cores.length,
-    gatesUsed: run ? run.gates.filter((g) => g.used).length : 0,
+    gatesUsed: run ? (run.endless ? run.endlessGates : run.gates.filter((g) => g.used).length) : 0,
     gatesTotal: arena.gates.length,
     queue: turnQueue.length,
     score: run ? run.score : 0,
@@ -1144,6 +1229,7 @@ window.__serpent = {
   audio: audioInfo,
   fps: fpsInfo,
   startArena: (id) => startArena(id, true),
+  startEndless: (seed) => startEndless(seed, true),
   turn: (dir) => queueTurn(dir),
   autopilot(on) { state.autopilot = !!on; },
   pause: pauseGame,
@@ -1172,6 +1258,9 @@ if (!webglOK || !renderer) {
   const arenaParam = Number(params.get('arena'));
   if (arenaParam >= 1 && arenaParam <= ARENAS.length) {
     startArena(arenaParam, true);
+  } else if (params.get('endless') === '1') {
+    const seedParam = Number(params.get('seed'));
+    startEndless(Number.isInteger(seedParam) && seedParam > 0 ? seedParam : 1, true);
   }
   requestAnimationFrame(frame);
 }

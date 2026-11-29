@@ -524,7 +524,7 @@ export function isArenaUnlocked(save, arenaId) {
 // Game-feel tiers (same shape as the other games): every event fires a
 // bundle of layered responses within ~100ms.
 export const FEEDBACK = {
-  turn: { trauma: 0.06, hitStop: 0, sfx: 'turn', flash: 0, particles: 5 },
+  turn: { trauma: 0.06, hitStop: 0, sfx: 'turn', flash: 0, particles: 8 },
   core: { trauma: 0.35, hitStop: 0.05, sfx: 'core', flash: 0.06, particles: 22 },
   gate: { trauma: 0.4, hitStop: 0.05, sfx: 'gate', flash: 0.08, particles: 26 },
   reverse: { trauma: 0.1, hitStop: 0, sfx: 'reverse', flash: 0, particles: 6 },

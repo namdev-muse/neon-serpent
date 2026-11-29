@@ -292,6 +292,7 @@ function flashScreen(strength) {
   $('hit-flash').style.opacity = String(clamp(strength, 0, 1));
 }
 function scorePop(text, screenX, screenY) {
+  state.lastPop = text;
   const el = document.createElement('div');
   el.className = 'pop';
   el.textContent = text;
@@ -540,7 +541,10 @@ function doTick(run, dir, isDemo = false) {
   const pos = { x: hw.x, y: hw.y + 0.3, z: hw.z, hex: '#22e6ff' };
   if (run.lastDenied === 'reverse') {
     state.lastDenied = 'reverse';
-    feedback('reverse', pos);
+    // Pop as well as toast (M3 playtest fix): the single-slot toast
+    // can be overwritten by a core toast in the same second, and the
+    // refusal must never read as silence.
+    feedback('reverse', pos, 'No reverse!');
     toast("Can't reverse into your own neck");
   } else if (dir && dir !== dirBefore && ev && ev.type === 'moved') {
     // Turn bundle carries a small head puff now (M3) so a queued
@@ -1123,6 +1127,7 @@ function feelInfo() {
     flashT: +state.flashT.toFixed(3),
     flashEnabled: settings.flash !== false,
     particlesAlive: particlesAlive(),
+    lastPop: state.lastPop || null,
     fxCounts: { ...state.fxCounts },
   };
 }

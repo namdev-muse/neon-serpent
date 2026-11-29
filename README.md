@@ -30,7 +30,23 @@ trail. Growth is the risk: routing your own body is the skill.
 There is no auto-steer and no hint that names the next turn — the
 serpent's body shows its current state only.
 
-## Arenas (v0.2.0)
+## Feel (v0.3.0)
+
+Every event fires a layered feedback bundle within ~100ms — sound,
+particles, trauma shake, flash and a number pop where the tier calls
+for it: turns puff at the head, cores burst green with a `+150` pop,
+gates burst gold with `+250` and the trim (or `min length` when
+there is nothing to shed), and the two crashes carry distinct voices
+(a low thud for walls, a bite crunch for your own trail) matching
+their named toasts. The HUD tracks cores, length, gates spent,
+score and time — current run state only. The generative music lifts
+with every core eaten: denser arp, an octave rise, a pad chord from
+the third core, and +4 BPM of tempo per core. Inputs that fail name
+the reason — reversing into your neck, a full turn queue, or
+steering while paused — never silence. The pause panel is
+translucent, so the serpent stays visible while you plan.
+
+## Arenas (v0.3.0)
 
 | # | Arena | Volume | Cores | Gates | Par (ticks) |
 |---|-------|--------|-------|-------|-------------|

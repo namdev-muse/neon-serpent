@@ -1,4 +1,4 @@
-/* Neon Serpent v0.2.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
+/* Neon Serpent v0.3.0 — neon UI: anchors + containers, reference 1920x1080 expand. */
 :root {
   --cyan: #22e6ff;
   --magenta: #ff2e9e;
@@ -45,6 +45,16 @@ body.text-xlarge { --text-scale: 1.4; }
 }
 #complete.overlay, #gameover.overlay {
   background: linear-gradient(180deg, rgba(5, 5, 20, 0.06), rgba(5, 5, 20, 0.28));
+}
+/* Pause stays translucent (M3): the serpent and arena remain visible
+   behind the panel so the player can plan the next turn while paused
+   (M2 known issue — the opaque panel hid the serpent). */
+#pause.overlay {
+  background: linear-gradient(180deg, rgba(5, 5, 20, 0.05), rgba(5, 5, 20, 0.22));
+}
+#pause .panel {
+  background: rgba(10, 10, 32, 0.68);
+  backdrop-filter: blur(3px);
 }
 .panel {
   width: min(680px, 94vw); max-height: 92vh; overflow-y: auto;
@@ -176,6 +186,7 @@ h3 { color: var(--gold); margin: 14px 0 6px; letter-spacing: 0.08em; }
 .hud-best { color: var(--gold); }
 #hud-cores { color: var(--cyan); }
 #hud-length { color: var(--lime); }
+#hud-gates { color: var(--gold); }
 .hud-score { color: var(--gold); }
 .hud-toast {
   position: fixed; z-index: 6; left: 50%; top: 18%;

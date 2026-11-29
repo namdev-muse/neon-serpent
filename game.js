@@ -1,4 +1,4 @@
-// Neon Serpent v0.2.0 — Three.js renderer + menus + game feel.
+// Neon Serpent v0.3.0 — Three.js renderer + menus + game feel.
 // The simulation lives in physics.js (pure, no DOM); this file owns
 // the 3D scene, the screen stack, input, Web Audio SFX/music and the
 // feel tiers. Voxel cells (x east, y up, z south) map to world
@@ -11,7 +11,7 @@ import {
   VERSION, ARENAS, arenaById, DIRS, DIR_LIST, opposite,
   createRun, startRun, step, head, length, coresEaten, allCoresEaten,
   decideBotMove, defaultSave, serializeSave, parseSave, recordBest,
-  isArenaUnlocked, FEEDBACK,
+  isArenaUnlocked, FEEDBACK, CORE_SCORE, GATE_SCORE, musicLiftFor, musicTempoFor,
 } from './physics.js';
 
 const SAVE_KEY = 'neon-serpent-save-v1';
@@ -105,7 +105,12 @@ function playSfx(name) {
     // queue clicks dry. The player learns the mistake by ear.
     case 'reverse': tone(280, 0.14, 'sawtooth', 0.1, 170); break;
     case 'denied': tone(160, 0.12, 'square', 0.1, 110); break;
-    case 'crash': tone(160, 0.4, 'sawtooth', 0.22, 50); tone(90, 0.45, 'sine', 0.28, 40, 0.02); break;
+    // Distinct crash voices (M3): the wall is a low thud, biting
+    // your own trail is a higher double-crunch. 'crash' stays as an
+    // alias of the wall voice for any older caller.
+    case 'wall':
+    case 'crash': tone(110, 0.42, 'sawtooth', 0.24, 42); tone(70, 0.5, 'sine', 0.3, 36, 0.02); break;
+    case 'self': tone(340, 0.12, 'square', 0.16, 150); tone(260, 0.16, 'square', 0.14, 110, 0.07); tone(90, 0.4, 'sine', 0.22, 45, 0.03); break;
     case 'solve': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'sine', 0.2, null, i * 0.09)); break;
     case 'hover': tone(900, 0.04, 'sine', 0.05); break;
     case 'click': tone(600, 0.07, 'triangle', 0.12, 400); break;
@@ -115,13 +120,16 @@ function playSfx(name) {
 const SCALE = [0, 3, 5, 7, 10, 12, 15];
 function musicLift() {
   const run = state.phase === 'menu' ? state.demoRun : state.run;
-  return 1 + (run ? coresEaten(run) : 0);
+  return musicLiftFor(run ? coresEaten(run) : 0);
 }
 function scheduleMusic() {
   if (!audioCtx || !musicPlaying || state.muted || !musicOn) return;
   const lift = musicLift();
   while (nextNoteTime < audioCtx.currentTime + 0.25) {
-    const beat = 60 / 112;
+    // Tempo lifts with cores eaten too (M3): +4 BPM per core, capped
+    // in musicTempoFor — progress is audible as pace, density, pad
+    // and octave together.
+    const beat = 60 / musicTempoFor(lift);
     const stepIdx = musicStep % 16;
     const root = 110; // A2
     if (stepIdx % 4 === 0) {
@@ -169,6 +177,7 @@ function audioInfo() {
     sfxOn,
     muted: state.muted,
     lift: musicLift(),
+    tempo: musicTempoFor(musicLift()),
     step: musicStep,
   };
 }
@@ -496,7 +505,20 @@ function syncArenaVisuals(run, t) {
 
 // ---------------------------------------------------------------- ticking
 function queueTurn(dir) {
+  // A turn pressed while paused names itself (M3 — M2 known issue:
+  // turns while paused were discarded silently, Tide lesson).
+  if (state.phase === 'paused') {
+    state.lastDenied = 'paused';
+    feedback('denied');
+    toast('Paused — resume to steer');
+    return false;
+  }
   if (state.phase !== 'playing' || !state.run) return false;
+  // Pressing the heading you already have (or the turn already last
+  // in the queue) is a no-op that must not waste a queue slot (M2
+  // known issue) — the turn is already coming, nothing is lost.
+  const lastQueued = turnQueue.length > 0 ? turnQueue[turnQueue.length - 1] : state.run.dir;
+  if (dir === lastQueued) return true;
   // A full queue must never swallow an input silently (Tide lesson).
   if (turnQueue.length >= 3) {
     state.lastDenied = 'queuefull';
@@ -521,14 +543,18 @@ function doTick(run, dir, isDemo = false) {
     feedback('reverse', pos);
     toast("Can't reverse into your own neck");
   } else if (dir && dir !== dirBefore && ev && ev.type === 'moved') {
-    feedback('turn');
+    // Turn bundle carries a small head puff now (M3) so a queued
+    // turn reads on screen, not only in the heading.
+    feedback('turn', pos);
   }
   if (outcome === 'core' && ev) {
-    feedback('core', { ...pos, hex: '#7dff4d' }, `+150 Core ${ev.eaten}/${ev.total}`);
+    feedback('core', { ...pos, hex: '#7dff4d' }, `+${CORE_SCORE} Core ${ev.eaten}/${ev.total}`);
     toast(`Core eaten! (${ev.eaten}/${ev.total}) — length ${length(run)}`);
   } else if (outcome === 'gate' && ev) {
-    feedback('gate', { ...pos, hex: '#ffdf2e' }, ev.trimmed > 0 ? `Gate! −${ev.trimmed} length` : 'Gate!');
-    toast(ev.trimmed > 0 ? `Gate threaded — shed ${ev.trimmed} segments` : 'Gate threaded — already at minimum length');
+    // The pop names the bonus and the trim (or the minimum-length
+    // no-trim) so a gate never reads as a dead event (M3).
+    feedback('gate', { ...pos, hex: '#ffdf2e' }, ev.trimmed > 0 ? `+${GATE_SCORE} Gate! −${ev.trimmed} length` : `+${GATE_SCORE} Gate! · min length`);
+    toast(ev.trimmed > 0 ? `Gate threaded +${GATE_SCORE} — shed ${ev.trimmed} segments` : `Gate threaded +${GATE_SCORE} — already at minimum length, nothing to shed`);
   } else if (outcome === 'wall') {
     feedback('wall', { ...pos, hex: '#ff5470' }, 'WALL!');
     toast('Wall!');
@@ -541,6 +567,7 @@ function doTick(run, dir, isDemo = false) {
     state.endTimer = 0.85;
   } else if (outcome === 'won') {
     feedback('won', { ...pos, hex: '#ffdf2e' }, 'CLEAR!');
+    toast('All cores eaten — arena clear!');
     state.slowMoT = 0.9;
     state.endTimer = 0.9;
   }
@@ -735,6 +762,10 @@ function updateHUD() {
   $('hud-time').textContent = fmtTime(run.time);
   $('hud-cores').textContent = `Cores ${coresEaten(run)}/${run.cores.length}`;
   $('hud-length').textContent = `Length ${length(run)}`;
+  // Gates readout (M3): gates are the length-control resource, so
+  // the HUD names how many are spent — current run state only.
+  const gatesUsed = run.gates.filter((g) => g.used).length;
+  $('hud-gates').textContent = `Gates ${gatesUsed}/${run.gates.length}`;
   $('hud-score').textContent = `Score ${run.score}`;
 }
 
@@ -801,7 +832,9 @@ const KEY_DIRS = {
 window.addEventListener('keydown', (e) => {
   if (KEY_DIRS[e.code]) {
     e.preventDefault();
-    if (state.phase === 'playing') { ensureAudio(); queueTurn(KEY_DIRS[e.code]); }
+    // Paused turns route through queueTurn too, so the refusal is
+    // named instead of swallowed (M3).
+    if (state.phase === 'playing' || state.phase === 'paused') { ensureAudio(); queueTurn(KEY_DIRS[e.code]); }
     return;
   }
   switch (e.code) {
@@ -1060,6 +1093,9 @@ function info() {
     length: run ? length(run) : 0,
     coresEaten: run ? coresEaten(run) : 0,
     total: arena.cores.length,
+    gatesUsed: run ? run.gates.filter((g) => g.used).length : 0,
+    gatesTotal: arena.gates.length,
+    queue: turnQueue.length,
     score: run ? run.score : 0,
     ticks: run ? run.ticks : 0,
     time: run ? +run.time.toFixed(2) : 0,

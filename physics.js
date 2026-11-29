@@ -1,4 +1,4 @@
-// Neon Serpent v0.2.0 — pure simulation core (no DOM, no Three.js).
+// Neon Serpent v0.3.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D neon light-serpent arena: a glowing serpent glides through a
 // bounded voxel volume, one cell per tick. Steering is discrete
@@ -21,7 +21,7 @@
 // inputs. parTicks is the decision bot's clear tick count, verified
 // by tests/bot.js.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const DIRS = {
   E: { x: 1, y: 0, z: 0 },
@@ -337,7 +337,7 @@ export function step(run, dir) {
     run.coresScore += CORE_SCORE;
     run.score += CORE_SCORE;
     outcome = 'core';
-    run.lastEvent = { type: 'core', index: core.index, eaten: coresEaten(run), total: run.cores.length };
+    run.lastEvent = { type: 'core', index: core.index, eaten: coresEaten(run), total: run.cores.length, score: CORE_SCORE, length: run.body.length };
     if (allCoresEaten(run)) {
       run.phase = 'won';
       run.scoreParts = computeScore(run);
@@ -355,7 +355,10 @@ export function step(run, dir) {
     const trimmedTo = Math.max(MIN_LENGTH, before - GATE_TRIM);
     run.body = run.body.slice(0, trimmedTo);
     outcome = 'gate';
-    run.lastEvent = { type: 'gate', index: gate.index, trimmed: before - trimmedTo, length: run.body.length };
+    // atMin names the no-trim case so the game layer can say so out
+    // loud — a gate at minimum length must never read as a dead event
+    // (M2 known issue, closed in M3).
+    run.lastEvent = { type: 'gate', index: gate.index, trimmed: before - trimmedTo, length: run.body.length, score: GATE_SCORE, atMin: trimmedTo === before };
   }
   return outcome;
 }
@@ -521,12 +524,15 @@ export function isArenaUnlocked(save, arenaId) {
 // Game-feel tiers (same shape as the other games): every event fires a
 // bundle of layered responses within ~100ms.
 export const FEEDBACK = {
-  turn: { trauma: 0.06, hitStop: 0, sfx: 'turn', flash: 0, particles: 0 },
+  turn: { trauma: 0.06, hitStop: 0, sfx: 'turn', flash: 0, particles: 5 },
   core: { trauma: 0.35, hitStop: 0.05, sfx: 'core', flash: 0.06, particles: 22 },
   gate: { trauma: 0.4, hitStop: 0.05, sfx: 'gate', flash: 0.08, particles: 26 },
   reverse: { trauma: 0.1, hitStop: 0, sfx: 'reverse', flash: 0, particles: 6 },
-  wall: { trauma: 0.8, hitStop: 0.12, sfx: 'crash', flash: 0.18, particles: 30 },
-  self: { trauma: 0.8, hitStop: 0.12, sfx: 'crash', flash: 0.18, particles: 30 },
+  // Wall and self crashes carry distinct voices (M3): a low thud for
+  // the wall, a bite crunch for your own trail — the player learns
+  // which mistake they made by ear, matching the named toasts.
+  wall: { trauma: 0.8, hitStop: 0.12, sfx: 'wall', flash: 0.18, particles: 30 },
+  self: { trauma: 0.8, hitStop: 0.12, sfx: 'self', flash: 0.18, particles: 30 },
   won: { trauma: 0.85, hitStop: 0.13, sfx: 'solve', flash: 0.2, particles: 60 },
   denied: { trauma: 0.08, hitStop: 0, sfx: 'denied', flash: 0, particles: 0 },
   queuefull: { trauma: 0.08, hitStop: 0, sfx: 'denied', flash: 0, particles: 0 },
@@ -537,3 +543,13 @@ export const FEEDBACK_TIERS = {
   large: { trauma: [0.7, 1.0], hitStop: [0.1, 0.15] },
 };
 export const FEEDBACK_LAYERS = ['sound', 'particles', 'shake', 'flash', 'number-pop'];
+
+// Generative music lift (M3): pure helpers so the lift curve is
+// testable without an AudioContext. The lift is 1 + cores eaten; the
+// game layer turns it into arp density, an octave rise, a pad chord
+// (lift >= 3) and a tempo lift of +4 BPM per core, capped.
+export const MUSIC_BASE_TEMPO = 112;
+export function musicLiftFor(cores) { return 1 + Math.max(0, cores | 0); }
+export function musicTempoFor(lift) {
+  return MUSIC_BASE_TEMPO + Math.min(24, Math.max(0, lift - 1) * 4);
+}

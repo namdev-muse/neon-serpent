@@ -1,5 +1,30 @@
 # Neon Serpent — devlog
 
+## v0.3.0 — M3 feel & juice (2026-11-29)
+
+Full feedback tier for every event. Turns now puff particles at the
+head; cores and gates pop their score (`+150` / `+250`) with the
+count and the trim — a gate at minimum length says `min length`
+instead of reading as a dead event (the physics event carries
+`atMin` + `score` so the cue is testable). Wall and self crashes
+carry distinct voices (low thud vs bite crunch) matching their
+named toasts. The HUD gains a gates-spent readout alongside cores,
+length, score and time. The generative music lifts with cores
+eaten — arp density, octave rise, pad chord from lift 3, and now
+tempo too (+4 BPM per core, capped; the lift curve lives in
+physics.js as pure helpers so smoke can gate it).
+
+Three M2 known issues closed: gate-at-minimum-length feedback,
+turns while paused discarded silently (now refused by name:
+"Paused — resume to steer"), and same-direction presses wasting
+turn-queue slots (now deduped against the heading/last queued
+turn). The pause panel is translucent so the serpent stays visible
+while planning. Smoke 133/133, bot gates unchanged (decision bot
+still clears all 12 at exact par; random/spam/no-input still lose),
+headless render check PASS with new M3 assertions (turn bundle,
+gates HUD, tempo lift, length readout, paused-turn refusal), size
+sweep eye-checked.
+
 ## v0.2.0 — M2 arena craft (2026-11-29)
 
 Twelve hand-crafted arenas, each with its own volume, wall shape,

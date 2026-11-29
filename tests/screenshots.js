@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — size sweep screenshots.
+// Neon Serpent v0.4.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus arena-3,
 // arena-8 and arena-12 framing shots. Inspect every shot by eye: no clipped or overlapping
@@ -139,6 +139,21 @@ try {
     console.log(`screenshots: arena${n}-1280x720.png saved`);
     await context.close();
   }
+  // Endless Serpent framing shot (M4 — seeded volume, autopilot riding).
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok', hasTouch: true });
+    const page = await context.newPage();
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push('endless console: ' + msg.text()); });
+    page.on('pageerror', (err) => errors.push('endless pageerror: ' + String(err)));
+    await page.route(THREE_URL, (route) => route.fulfill({ path: cached }));
+    await page.goto(`http://127.0.0.1:${port}/?endless=1&seed=7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.__serpent && window.__serpent.state.phase === 'playing', null, { timeout: 30000 });
+    await page.evaluate(() => window.__serpent.autopilot(true));
+    await page.waitForTimeout(5000);
+    await page.screenshot({ path: path.join(SHOTS_DIR, 'endless-1280x720.png'), timeout: 120000 });
+    console.log('screenshots: endless-1280x720.png saved');
+    await context.close();
+  }
   fs.mkdirSync(DOCS_DIR, { recursive: true });
   for (const [src, dst] of [
     ['menu-1280x720.png', 'menu-1280x720.png'],
@@ -152,7 +167,7 @@ try {
     errors.forEach((e) => console.error('  ' + e));
     process.exitCode = 1;
   } else {
-    console.log(`screenshots: done — 9 shots in ${SHOTS_DIR} (menu/gameplay copied to docs/screenshots/), zero console/page errors. INSPECT BY EYE.`);
+    console.log(`screenshots: done — 10 shots in ${SHOTS_DIR} (menu/gameplay copied to docs/screenshots/), zero console/page errors. INSPECT BY EYE.`);
   }
 } catch (err) {
   console.error('screenshots: FAIL —', err.message);

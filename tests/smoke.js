@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — smoke tests for the pure sim (physics.js).
+// Neon Serpent v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, ARENAS, arenaById, DIRS, DIR_LIST, opposite,
@@ -8,6 +8,11 @@ import {
   defaultSave, serializeSave, parseSave, recordBest, isArenaUnlocked,
   FEEDBACK, FEEDBACK_TIERS, FEEDBACK_LAYERS,
   MUSIC_BASE_TEMPO, musicLiftFor, musicTempoFor,
+  rankFor, RANK_ORDER,
+  ENDLESS_W, ENDLESS_H, ENDLESS_D, ENDLESS_WALLS, ENDLESS_CORES, ENDLESS_GATES,
+  ENDLESS_BASE_TICK_MS, ENDLESS_MIN_TICK_MS, ENDLESS_TICK_STEP,
+  generateEndlessArena, createEndlessRun, runCoreCount, runEndlessBot,
+  recordEndlessBest, isEndlessUnlocked, bestEndless,
 } from '../physics.js';
 
 let passed = 0;
@@ -18,7 +23,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Serpent ' + VERSION);
-check('VERSION is 0.3.0', VERSION === '0.3.0');
+check('VERSION is 0.4.0', VERSION === '0.4.0');
 check('six directions defined', DIR_LIST.length === 6 && DIR_LIST.every((d) => DIRS[d]));
 check('opposites pair up', DIR_LIST.every((d) => opposite(opposite(d)) === d));
 
@@ -228,6 +233,88 @@ check('music lift starts at 1 and rises with cores (M3)',
 check('music tempo lifts with cores and caps (M3)',
   musicTempoFor(1) === MUSIC_BASE_TEMPO && musicTempoFor(2) === MUSIC_BASE_TEMPO + 4 &&
   musicTempoFor(4) === MUSIC_BASE_TEMPO + 12 && musicTempoFor(99) === MUSIC_BASE_TEMPO + 24);
+
+// --- M4 ranks -----------------------------------------------------------------
+{
+  const a1 = ARENAS[0]; // parTicks 14 -> S <= 21, A <= 31
+  check('rank S at par ticks (M4)', rankFor(a1, a1.parTicks) === 'S');
+  check('rank S boundary is 1.5x par (M4)', rankFor(a1, Math.ceil(a1.parTicks * 1.5)) === 'S' && rankFor(a1, Math.ceil(a1.parTicks * 1.5) + 1) === 'A');
+  check('rank A boundary is 2.2x par (M4)', rankFor(a1, Math.ceil(a1.parTicks * 2.2)) === 'A' && rankFor(a1, Math.ceil(a1.parTicks * 2.2) + 1) === 'B');
+  check('rank order S > A > B (M4)', RANK_ORDER.S > RANK_ORDER.A && RANK_ORDER.A > RANK_ORDER.B);
+  const save = defaultSave();
+  recordBest(save, 1, { won: true, score: 2000, ticks: 40, time: 30 }); // B, high score
+  check('recordBest banks the rank with the score (M4)', save.best[1].rank === 'B');
+  recordBest(save, 1, { won: true, score: 1500, ticks: 14, time: 20 }); // S, lower score
+  check('best rank is kept independently of best score (M4)',
+    save.best[1].score === 2000 && save.best[1].rank === 'S', JSON.stringify(save.best[1]));
+  recordBest(save, 1, { won: true, score: 3000, ticks: 40, time: 30 }); // B, higher score
+  check('a worse-rank higher-score clear keeps the S badge (M4)',
+    save.best[1].score === 3000 && save.best[1].rank === 'S', JSON.stringify(save.best[1]));
+  const legacy = parseSave(JSON.stringify({ best: { 1: { score: 2000, ticks: 14, time: 12, won: true } }, unlocked: 2 }));
+  check('parseSave backfills the rank for pre-M4 saves (M4)', legacy.best[1].rank === 'S', JSON.stringify(legacy.best[1]));
+  const bad = parseSave(JSON.stringify({ best: { 1: { score: 2000, ticks: 14, time: 12, won: true, rank: 'X' } }, unlocked: 2 }));
+  check('parseSave drops an invalid rank and backfills (M4)', bad.best[1].rank === 'S', JSON.stringify(bad.best[1]));
+}
+
+// --- M4 Endless Serpent -------------------------------------------------------
+{
+  const arena = generateEndlessArena(7);
+  check('endless arena is 12x7x12 with seeded walls (M4)',
+    arena.w === ENDLESS_W && arena.h === ENDLESS_H && arena.d === ENDLESS_D && arena.walls.size === ENDLESS_WALLS);
+  const arena2 = generateEndlessArena(7);
+  check('endless arena is deterministic per seed (M4)',
+    [...arena.walls].sort().join('|') === [...arena2.walls].sort().join('|'));
+  const arena3 = generateEndlessArena(8);
+  check('a different seed gives a different layout (M4)',
+    [...arena.walls].sort().join('|') !== [...arena3.walls].sort().join('|'));
+  const run = createEndlessRun(7);
+  check('endless run starts playing with 3 cores + 2 gates live (M4)',
+    run.endless === true && run.phase === 'playing' &&
+    run.cores.filter((c) => !c.eaten).length === ENDLESS_CORES &&
+    run.gates.filter((g) => !g.used).length === ENDLESS_GATES);
+  check('endless spawn corridor is clear (M4)',
+    !isWall(run.arena, 3, 3, 6) && !isWall(run.arena, 4, 3, 6) && !isWall(run.arena, 5, 3, 6) && !isWall(run.arena, 6, 3, 6) && !isWall(run.arena, 7, 3, 6));
+  check('endless cores/gates never sit in walls or on the body (M4)',
+    [...run.cores, ...run.gates].every((c) => !isWall(run.arena, c.x, c.y, c.z) &&
+      !run.body.some((b) => b.x === c.x && b.y === c.y && b.z === c.z)));
+  check('endless tick starts at the base speed (M4)', run.arena.tickMs === ENDLESS_BASE_TICK_MS);
+  check('runCoreCount reads 0 at endless start (M4)', runCoreCount(run) === 0);
+  // Drive the decision bot: cores must respawn (count climbs past
+  // the 3 live cores), the tick must tighten, and the run must
+  // never enter the won phase.
+  let guard = 0;
+  while (run.phase === 'playing' && run.endlessCores < 6 && guard++ < 1500) step(run, decideBotMove(run));
+  check('endless cores respawn — the count climbs past the live cores (M4)',
+    run.endlessCores >= 6 && run.cores.filter((c) => !c.eaten).length === ENDLESS_CORES,
+    `cores=${run.endlessCores}`);
+  check('endless never wins (no clear phase) (M4)', run.phase !== 'won');
+  check('endless tick tightens per core (M4)',
+    run.arena.tickMs === Math.max(ENDLESS_MIN_TICK_MS, ENDLESS_BASE_TICK_MS - run.endlessCores * ENDLESS_TICK_STEP),
+    `tickMs=${run.arena.tickMs} cores=${run.endlessCores}`);
+  check('endless core event names the endless count (M4)',
+    run.lastEvent === null || run.lastEvent.type !== 'core' || run.lastEvent.endless === true);
+  check('runCoreCount tracks endless cores (M4)', runCoreCount(run) === run.endlessCores);
+  check('endless score is cores + gates only (M4)',
+    run.score === run.endlessCores * CORE_SCORE + run.endlessGates * GATE_SCORE,
+    `score=${run.score} cores=${run.endlessCores} gates=${run.endlessGates}`);
+  // Determinism: same seed, same bot, same result.
+  const r1 = runEndlessBot(11, 600);
+  const r2 = runEndlessBot(11, 600);
+  check('endless bot run is deterministic per seed (M4)', JSON.stringify(r1) === JSON.stringify(r2), JSON.stringify(r1));
+  check('decision bot rides far in Endless (M4)', r1.cores >= 40, `cores=${r1.cores}`);
+  // Save: endless bests are max-only; unlock needs arena 1 cleared.
+  const save = defaultSave();
+  check('endless is locked on a fresh save (M4)', !isEndlessUnlocked(save) && bestEndless(save).bestCores === 0);
+  recordBest(save, 1, { won: true, score: 2000, ticks: 14, time: 12 });
+  check('clearing arena 1 unlocks Endless (M4)', isEndlessUnlocked(save));
+  recordEndlessBest(save, 12, 1800);
+  recordEndlessBest(save, 5, 900);
+  check('recordEndlessBest is max-only (M4)', save.endless.bestCores === 12 && save.endless.bestScore === 1800);
+  const round = parseSave(serializeSave(save));
+  check('endless bests round-trip through JSON (M4)', round.endless.bestCores === 12 && round.endless.bestScore === 1800);
+  check('parseSave survives a malformed endless block (M4)',
+    parseSave(JSON.stringify({ endless: 'junk' })).endless.bestCores === 0);
+}
 
 console.log(`smoke: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

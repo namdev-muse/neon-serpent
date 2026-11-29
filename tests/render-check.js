@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — headless browser render check.
+// Neon Serpent v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 core, by hook and by eye:
 //   - the menu renders over a LIVE 3D demo (the decision bot plays
@@ -129,7 +129,11 @@ try {
     const b = document.getElementById('btn-play');
     return b && !b.classList.contains('hidden') && b.textContent.includes('Play');
   }));
-  check('no version text on the player-facing menu', !/v0\.3\.0|0\.3\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.4\.0|0\.4\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the Endless Serpent button, locked on a fresh save (M4)', await page.evaluate(() => {
+    const b = document.getElementById('btn-endless');
+    return b && b.textContent.includes('Endless') && b.disabled === true;
+  }));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 arenas', await page.evaluate(() => window.__serpent.arenas.length === 12));
   check('difficulty curve strictly increasing (parTicks)', await page.evaluate(() => {
@@ -233,6 +237,19 @@ try {
     return s.best && s.best[1] && s.best[1].score > 0;
   }));
   check('clearing arena 1 unlocks arena 2', await page.evaluate(() => window.__serpent.save.unlocked >= 2));
+  check('complete screen shows the clear rank (M4)', await page.evaluate(() =>
+    /Rank [SAB]/.test(document.getElementById('complete-rank').textContent)),
+    await page.evaluate(() => document.getElementById('complete-rank').textContent));
+  check('rank is saved with the best (M4)', await page.evaluate(() =>
+    ['S', 'A', 'B'].includes(window.__serpent.save.best[1].rank)),
+    await page.evaluate(() => JSON.stringify(window.__serpent.save.best[1])));
+  check('arena card shows the rank badge after the clear (M4)', await page.evaluate(() => {
+    window.__serpent.quitToMenu();
+    const card = document.querySelector('#arena-select .track-card');
+    return card && /Rank [SAB]/.test(card.textContent);
+  }));
+  await page.waitForFunction(() => window.__serpent.state.phase === 'menu', null, { timeout: 5000 });
+  await page.evaluate(() => window.__serpent.startArena(1));
   // R restarts from the complete screen too.
   await page.keyboard.press('r');
   await page.waitForFunction(() => window.__serpent.state.phase === 'playing' && window.__serpent.info().ticks === 0, null, { timeout: 5000 });
@@ -302,6 +319,51 @@ try {
   await pageL.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'arena12-1280x720.png') });
   console.log('render-check: arena 12 shot captured');
   await contextL.close();
+
+  // --- M4 Endless Serpent --------------------------------------------------------
+  const contextE = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
+  const pageE = await newPage(contextE, 'endless');
+  await pageE.goto(`http://127.0.0.1:${port}/?endless=1&seed=7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await pageE.waitForFunction(() => window.__serpent && window.__serpent.state.phase === 'playing', null, { timeout: 30000 });
+  const e0 = await pageE.evaluate(() => window.__serpent.info());
+  check('?endless=1&seed=7 starts Endless Serpent (M4)', e0.endless === true && e0.seed === 7, JSON.stringify(e0));
+  check('endless HUD names the mode (M4)', await pageE.evaluate(() =>
+    document.getElementById('hud-arena').textContent.includes('Endless')));
+  check('endless HUD cores readout has no total (M4)', await pageE.evaluate(() =>
+    /^Cores \d+$/.test(document.getElementById('hud-cores').textContent.trim())),
+    await pageE.evaluate(() => document.getElementById('hud-cores').textContent));
+  await pageE.evaluate(() => window.__serpent.autopilot(true));
+  await pageE.waitForFunction(() => window.__serpent.info().coresEaten >= 2, null, { timeout: 60000 });
+  check('autopilot rides Endless past 2 cores (respawns work live) (M4)', true);
+  check('endless tick tightens with cores (M4)', await pageE.evaluate(() => window.__serpent.info().tickMs < 200),
+    JSON.stringify(await pageE.evaluate(() => window.__serpent.info())));
+  check('endless HUD follows the ride (M4)', await pageE.evaluate(() =>
+    /Cores [2-9]/.test(document.getElementById('hud-cores').textContent)),
+    await pageE.evaluate(() => document.getElementById('hud-cores').textContent));
+  await pageE.screenshot({ timeout: 120000, path: path.join(SHOTS_DIR, 'endless-1280x720.png') });
+  console.log('render-check: endless shot captured');
+  // Quitting mid-ride banks the endless best (max-only).
+  await pageE.evaluate(() => window.__serpent.quitToMenu());
+  await pageE.waitForFunction(() => window.__serpent.state.phase === 'menu', null, { timeout: 5000 });
+  check('quitting Endless banks the best cores + score (M4)', await pageE.evaluate(() => {
+    const e = window.__serpent.save.endless;
+    return e && e.bestCores >= 2 && e.bestScore > 0;
+  }), await pageE.evaluate(() => JSON.stringify(window.__serpent.save.endless)));
+  check('menu shows the endless best line (M4)', await pageE.evaluate(() =>
+    /Endless best: \d+ cores/.test(document.getElementById('menu-endless-best').textContent)),
+    await pageE.evaluate(() => document.getElementById('menu-endless-best').textContent));
+  // A no-input endless run crashes into the wall and shows the
+  // endless game-over screen (never the complete screen).
+  await pageE.evaluate(() => window.__serpent.startEndless(3));
+  await pageE.waitForFunction(() => window.__serpent.state.phase === 'gameover', null, { timeout: 60000 });
+  check('no-input Endless run ends on the endless game-over screen (M4)', await pageE.evaluate(() =>
+    document.getElementById('gameover-title').textContent.includes('Endless') &&
+    /cores/.test(document.getElementById('gameover-detail').textContent)),
+    await pageE.evaluate(() => document.getElementById('gameover-detail').textContent));
+  check('endless game-over names the banked best (M4)', await pageE.evaluate(() =>
+    /Endless best:/.test(document.getElementById('gameover-best').textContent)),
+    await pageE.evaluate(() => document.getElementById('gameover-best').textContent));
+  await contextE.close();
 
   // --- toggles + FPS guard -------------------------------------------------------
   const contextG = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: 'Asia/Bangkok' });
@@ -384,4 +446,4 @@ try {
 }
 
 if (failures.length > 0) { console.error(`render-check: ${failures.length} failure(s)`); process.exit(1); }
-console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 2, arena 8, arena 12, portrait)`);
+console.log(`render-check: PASS — shots in ${SHOTS_DIR} — INSPECT BY EYE (menu, arenas, gameplay, arena 2, arena 8, arena 12, endless, portrait)`);

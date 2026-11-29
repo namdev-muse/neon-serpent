@@ -1,4 +1,4 @@
-// Neon Serpent v0.3.0 — bot harness (anti-slop gates).
+// Neon Serpent v0.4.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
@@ -13,7 +13,7 @@
 //    own growing body is the skill, flailing is not. (Prism lesson:
 //    the honest gate is decision bot 100% vs random 0%, plus the
 //    deterministic dumb bots at 0%.)
-import { ARENAS, startRun, step, decideBotMove, mulberry32, DIR_LIST } from '../physics.js';
+import { ARENAS, startRun, step, decideBotMove, mulberry32, DIR_LIST, createEndlessRun, runEndlessBot } from '../physics.js';
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -57,6 +57,29 @@ for (const arena of ARENAS) {
     if (r.phase === 'won') wins++;
   }
   check(`arena ${arena.id}: random-turn bot wins 0/${SEEDS}`, wins === 0, `wins=${wins}`);
+}
+
+// --- M4 Endless Serpent gates -------------------------------------------------
+// The decision bot must ride far (real routing + survival check in a
+// respawning volume); the random-turn and no-input bots must fail
+// near the start — flailing is not a strategy in Endless either.
+for (const seed of [1, 2, 3, 4, 5]) {
+  const r = runEndlessBot(seed, 1200);
+  check(`endless seed ${seed}: decision bot rides far (>=80 cores in 1200 ticks)`, r.cores >= 80,
+    `cores=${r.cores} ticks=${r.ticks} phase=${r.phase}`);
+  check(`endless seed ${seed}: decision bot never enters a won phase`, r.phase !== 'won');
+}
+for (const seed of [1, 2, 3, 4, 5]) {
+  const rng = mulberry32(5000 + seed * 31);
+  const r = createEndlessRun(seed);
+  let guard = 0;
+  while (r.phase === 'playing' && guard++ < 800) step(r, DIR_LIST[Math.floor(rng() * DIR_LIST.length)]);
+  check(`endless seed ${seed}: random-turn bot fails near the start (<=2 cores)`,
+    r.phase === 'lost' && r.endlessCores <= 2, `cores=${r.endlessCores} ticks=${r.ticks} phase=${r.phase}`);
+  const idle = createEndlessRun(seed);
+  guard = 0;
+  while (idle.phase === 'playing' && guard++ < 2000) step(idle, null);
+  check(`endless seed ${seed}: no-input bot loses`, idle.phase === 'lost', `phase=${idle.phase} ticks=${idle.ticks}`);
 }
 
 if (failed > 0) { console.error(`bot: ${failed} failure(s)`); process.exit(1); }
